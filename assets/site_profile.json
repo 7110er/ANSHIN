@@ -157,11 +157,72 @@
       "ANC_per_ul": {
         "key": "anc_per_ul",
         "source_zh": "MVAS 檢驗代碼（2026-11-23 院內頁面結構分析）"
+      },
+      "pCO2": {
+        "key": "pco2",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "PCO2": {
+        "key": "pco2",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "pO2": {
+        "key": "po2",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "PO2": {
+        "key": "po2",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "pH": {
+        "key": "ph",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "PH": {
+        "key": "ph",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "Lactate": {
+        "key": "lactate",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "LACTATE": {
+        "key": "lactate",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "QTc": {
+        "key": "qtc",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "QTC": {
+        "key": "qtc",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "Fibrinogen": {
+        "key": "fibrinogen",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "FIB": {
+        "key": "fibrinogen",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "Ketone": {
+        "key": "ketone",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
+      },
+      "B-OHB": {
+        "key": "ketone",
+        "source_zh": "v11.6 新增；MVAS 實際檢驗代碼待院內 10 床重擷校正【未經查證】"
       }
     },
     "lab_capture_v1": {
       "bookmarklet": "mvas_capture_v1.2.0",
-      "vital_capture_v1": { "source_zh": "MVAS 生命徵象 TPR 繪圖資料（SPValue／PLValue／TPValue；日期列＋分鐘；2026-11-23 院內頁面結構分析）", "window_h": 72, "mapping_zh": "SPValue→sbp、PLValue→hr、TPValue（0.1°C）→temp【未經查證：由數值範圍推定，待護理部確認】", "weight": "not_captured" },
+      "vital_capture_v1": {
+        "source_zh": "MVAS 生命徵象 TPR 繪圖資料（SPValue／PLValue／TPValue；日期列＋分鐘；2026-11-23 院內頁面結構分析）",
+        "window_h": 72,
+        "mapping_zh": "SPValue→sbp、PLValue→hr、TPValue（0.1°C）→temp【未經查證：由數值範圍推定，待護理部確認】",
+        "weight": "not_captured"
+      },
       "groups": [
         "生化",
         "血液",

@@ -152,11 +152,26 @@
               <label class="field"><span>Phenytoin 總濃度 mg/L</span><input data-lab="lv_phenytoin_total" type="number" step="0.1"></label>
             </div>
           </details>
+          <details class="more">
+            <summary>血液氣體、乳酸、ECG 與凝血（v11.6；有填才判讀）</summary>
+            <div class="grid g4">
+              <label class="field"><span>pCO2 mmHg</span><input data-lab="pco2" type="number" step="0.1"></label>
+              <label class="field"><span>pO2 mmHg</span><input data-lab="po2" type="number" step="0.1"></label>
+              <label class="field"><span>pH</span><input data-lab="ph" type="number" step="0.001"></label>
+              <label class="field"><span>乳酸 mmol/L</span><input data-lab="lactate" type="number" step="0.01"></label>
+              <label class="field"><span>QTc ms</span><input data-lab="qtc" type="number" step="1"></label>
+              <label class="field"><span>用藥前 QTc ms</span><input data-lab="qtc_baseline" type="number" step="1"></label>
+              <label class="field"><span>Fibrinogen mg/dL</span><input data-lab="fibrinogen" type="number" step="1"></label>
+              <label class="field"><span>血酮 β-OHB mmol/L</span><input data-lab="ketone" type="number" step="0.01"></label>
+              <label class="field"><span>PLT 7 日降幅 %</span><input data-lab="plt_drop_pct_7d" type="number" step="1"></label>
+            </div>
+          </details>
           <label class="field"><span>ICD-10（以空白或逗號分隔）</span><input id="f_icd" placeholder="例：I48.91 N18.4"></label>
           <div class="checks">
             <label class="check"><input type="checkbox" data-flag="active_bleeding"> 活動性出血</label>
             <label class="check"><input type="checkbox" data-flag="periop_npo"> 手術日／NPO</label>
             <label class="check"><input type="checkbox" data-flag="tube_or_dysphagia"> 管灌／吞嚥困難</label>
+            <label class="check"><input type="checkbox" data-flag="diarrhea"> 腹瀉／脫水</label>
           </div>
         </details>
         <fieldset>

@@ -213,6 +213,11 @@ tr.st-ambiguous, tr.st-not_in_formulary, tr.st-unparseable { background: #fffaf2
 @media print { .bar, .foot, .input-panel, .fb, .handoff-actions { display: none !important; } main { padding: 0; } .result { position: static; max-height: none; } }
 
 .kpi .spark { display: block; width: 100%; height: 28px; margin-top: 6px; }
+/* v11.4 F2／#10 */
+.kpi-pending { margin: -8px 0 20px; font-size: 14px; color: var(--ink-2); }
+.kpi-pending ul { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 4px 0 0; padding: 0; }
+.kpi-pending .k-code { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-right: 4px; }
+.review-more > summary, .gaps-more > summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
 .dash-hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; margin-bottom: 20px; }
 .dash-hero div { background: linear-gradient(180deg, #0b4f8a 0%, #0a467a 100%); color: #fff; padding: 18px 20px; }
 .dash-hero b { display: block; font-size: 12.5px; font-weight: 600; color: #cfe0f1; }
@@ -262,3 +267,10 @@ details.demoted > summary { min-height: 48px; display: flex; align-items: center
 .data-status .ds-miss { background: #fff4e5; border-color: #b45309; color: #6b3203; font-weight: 600; }
 .data-status .ds-note { flex-basis: 100%; color: #6b3203; }
 .merged-note { color: #37474f; font-size: .95em; }
+/* v11.6 K11c 檢驗帶狀列 */
+.lab-strip { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 12px; font-size: 15px; }
+.lab-strip .lab { padding: 4px 8px; border-radius: 6px; background: var(--surface-2, #f1f3f5); min-height: 32px; display: inline-flex; align-items: center; gap: 4px; }
+.lab-strip .lab small { color: var(--muted); font-size: 12px; }
+.lab-strip .lab.low, .lab-strip .lab.high { background: #fff4e5; color: #7a3e00; font-weight: 700; }
+.lab-strip .lab.critical { background: #b3261e; color: #fff; font-weight: 700; }
+.lab-strip .lab.critical small { color: #fff; }
