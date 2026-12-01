@@ -1,5 +1,1 @@
-{
-  "api_url": "請貼上 Apps Script 網頁應用程式網址（https://script.google.com/macros/s/…/exec）",
-  "client_id": "請貼上 Google OAuth 用戶端 ID（….apps.googleusercontent.com）",
-  "hospital_name": ""
-}
+{"api_url": "https://script.google.com/macros/s/AKfycbzopqtfejnuO8HlOExA3bgbescK8fJS-46y4UMYHm1jZjMmHmRLEGR1m4iY_JJNzT-9/exec", "client_id": "445257661547-0cj5ljip3dbr00kstdl3q6r55ljpa0nv.apps.googleusercontent.com", "hospital_name": ""}
