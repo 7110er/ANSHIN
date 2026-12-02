@@ -8,7 +8,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const live = (t) => { const el = $('#live'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 30); };
 const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }, del(k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
 // v9.6：前端建置識別＝本檔將此行引號內值換為 64 個 0 後之 SHA-256（build_v96.py 寫入）
-const FRONT_BUILD_ID = '8c983efd763094c87ae9586b61ea73825f1edfbc084ea61e0115f420feeb9d23';
+const FRONT_BUILD_ID = '217d1588a19a7921172ae900218f85d23d688f3ca52c6e298264c36d3d522e9b';
 const S = { attest: null, release: null, cfg: null, token: null, session: null, me: null, reauth: null, view: 'board', parse: null, result: null, board: null, draft: {} };
 // ── v9.2 分頁間共享會話憑證（只在同一瀏覽器、同網站、且至少一個已登入分頁仍開著時生效）
 const SESS_CH = (() => { try { return new BroadcastChannel('anshin_v9_sess_share'); } catch (e) { return null; } })();
@@ -42,6 +42,7 @@ const VIEWS = ['board', 'assess', 'dash', 'learn'];
 const ROC7 = /^1\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/;
 function phiScan(text) {
   const hits = [];
+  text = String(text).replace(/\d{7,}(?=\s*(?:MIU|IU|units?|U|萬?單位)(?![A-Za-z]))/gi, '');   // v11.9 G-11：IU／單位劑量不視為識別資料（與後端同規則）
   (String(text).match(/\d{7,}/g) || []).forEach((d) => { if (!ROC7.test(d)) hits.push(`連續 ${d.length} 位數字`); });
   if (/(^|[^A-Za-z])[A-Za-z][12ABCD89]\d{8}(?!\d)/.test(text)) hits.push('身分證或居留證樣式');
   if (/姓名|病歷號|身分證|出生日期|生日[:：]/.test(text)) hits.push('識別欄位字樣');
@@ -95,7 +96,7 @@ async function engineCompute(d, _retried) {
 }
 async function engineAnalyze(d) {
   const e = await ensureEngine();
-  if (!e.ok) { const r = await api('analyze', d); if (r.ok) r.engine_site = 'server'; return r; }
+  if (!e.ok) { const r = await api('analyze', Object.assign({ req_id: rid() }, d)); if (r.ok) r.engine_site = 'server'; return r; }   // v11.9 S-016：req_id 供後端去重
   const o = await engineCompute(d); if (!o.rec) return o.r;
   // v11.3 D1：先回傳結果顯示，紀錄寫回於背景進行（結果不等待寫回）；寫回結果以 r.persistP 回報
   o.rec.req_id = o.rec.req_id || rid(); const r = o.r; r.persisted = null;
@@ -171,7 +172,7 @@ function closeReauth(ok) {
   document.body.classList.remove('reauth-lock'); try { $('#main').removeAttribute('aria-hidden'); } catch (e) {}
   if (ok) live('已重新登入，繼續剛才的操作。');
 }
-const TIMEOUT_S = Object.assign({ analyze: 340, parse: 90, dashboard: 90 }, window.__ANSHIN_TIMEOUT_OVERRIDE__ || {});   // 覆寫只供端對端測試
+const TIMEOUT_S = Object.assign({ analyze: 90, parse: 90, dashboard: 90 }, window.__ANSHIN_TIMEOUT_OVERRIDE__ || {});   // 覆寫只供端對端測試
 const RETRY_SAFE = ['whoami', 'kanban_list', 'dashboard', 'my_learning', 'teach_queue', 'parse', 'record_result', 'record_results', 'feedback'];   // v10.4：寫入類以 req_id 冪等，可安全重送
 const rid = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)));
 async function api(action, payload, _retried) {
@@ -187,7 +188,7 @@ async function api(action, payload, _retried) {
     clearTimeout(to);
     if (!_retried && RETRY_SAFE.includes(action)) return api(action, payload, true);
     return e && e.name === 'AbortError'
-      ? { ok: false, error_code: 'TIMEOUT', error_zh: `伺服器超過 ${sec} 秒未回應；輸入已保留，請再試一次。` }
+      ? { ok: false, error_code: 'TIMEOUT', error_zh: action === 'analyze' ? '伺服器分析超過 90 秒，結果未產生；請稍後重試或通知藥劑科系統維護者' : `伺服器超過 ${sec} 秒未回應；輸入已保留，請再試一次。` }   // v11.9 S-016
       : { ok: false, error_code: 'NETWORK', error_zh: '無法連線到後端；輸入已保留，請確認網路後再試。' };
   }
   clearTimeout(to);
@@ -255,26 +256,30 @@ function go(v) {
 }
 
 // ── 今日看板
-const COL_HINT = { queue: '加入後待藥師評估', today: '有今日須處理項目', advised: '已把建議交給醫師', replied: '醫師已回覆（採納與否）', closed: '本次住院用藥評估結束' };
+const COL_HINT = { queue: '加入後待藥師評估', today: '有當日或 72 小時內待處理項目', advised: '已把建議交給醫師', replied: '醫師已回覆（採納與否）', closed: '本次住院用藥評估結束' };
 async function loadBoard() {
   const b = $('#board'); b.setAttribute('aria-busy', 'true');
   const r = await api('kanban_list', { unit: $('#boardUnit').value || '__all__' });
   b.removeAttribute('aria-busy');
   if (!r.ok) { b.innerHTML = `<p class="msg err">${esc(r.error_zh)}</p>`; return; }
   S.board = r; renderBoard();
-  if (r.test_hidden_n) b.insertAdjacentHTML('afterbegin', `<p class="muted" role="note" style="flex-basis:100%">已隱藏測試資料 ${r.test_hidden_n} 位（化名以 R##-／合成／測試／TEST 開頭）。</p>`);
+  if (r.test_hidden_n) b.insertAdjacentHTML('afterbegin', `<p class="muted" role="note" style="flex-basis:100%">已隱藏測試資料 ${r.test_hidden_n} 位（化名以 R##-／合成／測試／TEST／TST- 開頭）。</p>`);
+  if (r.auto_closed_now) b.insertAdjacentHTML('afterbegin', `<p class="muted" role="note" style="flex-basis:100%">本次載入時 ${r.auto_closed_now} 位${esc(r.auto_close_zh)}（結案欄可一鍵復原）。</p>`);   // v11.9 S-018
   if (r.stale_hidden_n) b.insertAdjacentHTML('afterbegin', `<p class="muted" role="note" style="flex-basis:100%">已隱藏逾 7 日未更新之未結案卡 ${r.stale_hidden_n} 張（未刪除；重新評估即回到看板）。</p>`);   // v11.6 K14
 }
 function renderBoard() {
   const r = S.board, b = $('#board'), cols = r.columns;
   b.innerHTML = cols.map((c, ci) => {
-    const cards = r.cards.filter((k) => k.status === c.id).sort((a, z) => z.today_n - a.today_n || (a.updated_at < z.updated_at ? 1 : -1));
+    const all = r.cards.filter((k) => k.status === c.id).sort((a, z) => z.today_n - a.today_n || (a.updated_at < z.updated_at ? 1 : -1));
+    const cards = c.id === 'closed' ? all : all.filter((k) => !k.stale_72h || k.overdue_confirm), stale = c.id === 'closed' ? [] : all.filter((k) => k.stale_72h && !k.overdue_confirm);   // v11.9 S-018：逾 72 小時摺疊於欄底
     return `<section class="col" data-col="${c.id}" aria-labelledby="col-${c.id}">
       <div class="col-head"><h2 id="col-${c.id}" title="${esc(COL_HINT[c.id])}">${esc(c.zh)}</h2><span class="n" aria-label="${c.n} 位">${c.n}</span></div>
-      ${cards.length ? cards.map((k) => kcard(k, ci, cols)).join('') : `<p class="empty-col">${esc(COL_HINT[c.id])}</p>`}
-      ${c.id !== 'closed' && cards.some((k) => k.stale_72h && !(k.today_n > 0)) ? `<button class="btn ghost" data-batch-close="${c.id}">批次結案：72 小時未更新且無今日項目（${cards.filter((k) => k.stale_72h && !(k.today_n > 0)).length}）</button>` : ''}
+      ${cards.length ? cards.map((k) => kcard(k, ci, cols)).join('') : (stale.length ? '' : `<p class="empty-col">${esc(COL_HINT[c.id])}</p>`)}
+      ${stale.length ? `<details class="stale-72"><summary>逾 72 小時未更新 ${stale.length} 位（不計入今日數）</summary>${stale.map((k) => kcard(k, ci, cols)).join('')}</details>` : ''}
     </section>`;
   }).join('');
+  $$('[data-restore]', b).forEach((bt) => bt.addEventListener('click', async () => { const key = bt.closest('.kcard').dataset.key, to = bt.dataset.restore;   // v11.9 S-018：一鍵復原
+    const x = await api('kanban_move', { case_key: key, to: ['queue', 'today', 'advised', 'replied'].includes(to) ? to : 'queue' }); live(x.ok ? '已復原到看板' : (x.error_zh || '復原失敗')); if (x.ok) loadBoard(); }));
   $$('[data-batch-close]', b).forEach((bt) => bt.addEventListener('click', async () => {
     const keys = r.cards.filter((k) => k.status === bt.dataset.batchClose && k.stale_72h && !(k.today_n > 0)).map((k) => k.case_key);
     const x = await api('kanban_close_batch', { case_keys: keys }); live(x.ok ? `已結案 ${x.closed.length} 張；略過 ${x.skipped.length} 張` : (x.error_zh || '批次結案失敗')); if (x.ok) loadBoard();
@@ -293,9 +298,9 @@ function kcard(k, ci, cols) {
   const prev = cols[ci - 1], next = cols[ci + 1];
   const t = new Date(k.updated_at), when = `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
   return `<article class="kcard" draggable="true" data-key="${esc(k.case_key)}" aria-label="${esc(k.alias)}，${esc(k.status_zh)}">
-    <div class="k-top"><span class="alias">${esc(k.alias)}</span>${k.is_test ? '<span class="badge">測試</span>' : ''}${k.stale_72h ? '<span class="badge" title="72 小時未更新">待追蹤</span>' : ''}<span class="meta">${esc(k.unit || '')}</span></div>
+    <div class="k-top"><span class="alias">${esc(k.alias)}</span>${k.is_test ? '<span class="badge">測試</span>' : ''}${k.overdue_confirm ? '<span class="badge sev" title="逾 7 日且有當日項目未處理">逾時待確認</span>' : (k.stale_72h ? '<span class="badge" title="72 小時未更新">待追蹤</span>' : '')}${k.auto_closed ? '<span class="badge">逾 7 日自動結案</span>' : ''}<span class="meta">${esc(k.unit || '')}</span></div>
     <div class="meta">更新 ${esc(when)}${k.mine ? '・我' : ''}</div>
-    <div class="stats">${k.today_n ? `<span class="badge sev">今日 ${k.today_n}</span>` : ''}${k.unevaluated_n ? `<span class="badge sev">未評估 ${k.unevaluated_n}</span>` : ''}${k.urgency_zh ? `<span class="badge">急迫度 ${esc(k.urgency_zh)}</span>` : ''}</div>
+    <div class="stats">${k.today_n ? `<span class="badge sev">今日 ${k.today_n}</span>` : ''}${k.unevaluated_n ? `<span class="badge sev">未評估 ${k.unevaluated_n}</span>` : ''}${k.tier_zh ? `<span class="badge">${esc(k.tier_zh)}</span>` : ''}</div>${k.auto_closed ? `<div class="k-actions"><button type="button" data-restore="${esc(k.auto_from || 'queue')}" aria-label="復原 ${esc(k.alias)} 到看板">復原</button></div>` : ''}
     <div class="k-actions">
       ${prev ? `<button type="button" data-move="${prev.id}" aria-label="移到${esc(prev.zh)}">◀</button>` : ''}
       <button type="button" class="grow" data-open="${esc(k.alias)}">評估</button>
@@ -394,7 +399,8 @@ async function analyze(e) {
   if (!r.ok) { msg(r.error_zh, true); if (r.system_error) { S.result = null; $('#result').innerHTML = `<div class="sys-error" role="alert"><b>系統錯誤：本次結果無效，未輸出任何建議。</b><p>${esc(r.error_zh)}</p><p>請重新整理頁面後再分析；仍失敗請回報維護者。</p></div>`; } return; }
   S.result = r; const sec = (n) => (n == null ? '—' : (n / 1000).toFixed(1));
   const tm = r.engine_site === 'browser' ? `（本次 ${sec(Date.now() - t0)} 秒：本機判讀 ${sec(r.engine_ms)}）` : (r.timing_v99 ? `（本次 ${sec(Date.now() - t0)} 秒：伺服器分析${ENG.fallback_zh ? '，' + ENG.fallback_zh : ''}；後端 ${sec(r.server_ms)}）` : '');
-  const done = () => msg(`完成：今日須處理 ${r.today.length} 項${r.unevaluated.n ? `；未評估 ${r.unevaluated.n} 行` : ''}。${tm}${r.persisted === null ? '　紀錄寫回中…' : ''}${r.persist_error_zh ? '　' + r.persist_error_zh : ''}${r.events_persist_error_zh ? '　' + r.events_persist_error_zh : ''}`, !!r.persist_error_zh);
+  const PC = (r.priority_v119 || {}).counts || {};
+  const done = () => msg(`完成：當日 ${PC.critical || 0} 項、72 小時內 ${PC.act_today || 0} 項、下次門診 ${PC.review || 0} 項${r.unevaluated.n ? `；未評估 ${r.unevaluated.n} 行` : ''}。${tm}${r.persisted === null ? '　紀錄寫回中…' : ''}${r.persist_error_zh ? '　' + r.persist_error_zh : ''}${r.events_persist_error_zh ? '　' + r.events_persist_error_zh : ''}`, !!r.persist_error_zh);
   done();
   renderResult();
   if (r.persistP) r.persistP.then(() => { if (S.result !== r) return; done(); const dz = $('#result .disclaimer'); if (dz && r.persisted === false) dz.textContent = r.disclaimer_zh + '　' + r.persist_error_zh; });
@@ -406,18 +412,18 @@ async function analyze(e) {
 const FACT_ZH = { aki: '急性腎損傷判定（需 SCr 基線與時間）', sbp_lt_100: '近日最低收縮壓', hr_lt_50: '近日最低心跳', ecg_qtc: '近期 ECG QTc' };
 const ROUTE_CODE_ZH = { oral: '口服', intravenous: '靜脈', intramuscular: '肌肉', subcutaneous: '皮下', inhalation: '吸入', topical: '外用', sublingual: '舌下', rectal: '肛門', enteral_tube: '管灌', transdermal: '貼片', ophthalmic: '眼用' };
 function fieldZh(g) { const k = String(g.field || ''); if (g.field_zh && /[一-鿿]/.test(g.field_zh)) return g.field_zh; if (FIELD_ZH[k]) return FIELD_ZH[k]; const f = k.replace(/^fact_/, ''); return FACT_ZH[f] || FIELD_ZH[f] || '其他欄位'; }
-const SEV_ZH = { critical: '高風險', act_today: '今日處理', review: '本次檢視', info: '資訊' };
+const SEV_ZH = { critical: '當日', act_today: '72 小時內', review: '下次門診', info: '資訊' };   // v11.9 S-134：時限分組命名＝卡片時限
 function cardHtml(x, i) {
-  const sub = (x.sub_items || []).length ? `<details${x.rule_id && /^V113_PENDING/.test(x.rule_id) ? ' open' : ''}><summary>${x.merged_v113 ? '已合併 ' + x.sub_items.length + ' 項同類問題（展開逐項）' : '另含 ' + x.sub_items.length + ' 項相關問題'}</summary><ul>${x.sub_items.map((s) => `<li>${esc((s.drugs || []).join('、'))}：${esc(s.basis_zh || '')}${s.action_zh ? '；' + esc(s.action_zh) : ''}</li>`).join('')}</ul></details>` : '';
+  const sub = (x.sub_items || []).length ? `<details${x.rule_id && /^V113_PENDING/.test(x.rule_id) ? ' open' : ''}><summary>${x.merged_v113 ? '已合併 ' + x.sub_items.length + ' 項同類問題（展開逐項）' : '另含 ' + x.sub_items.length + ' 項相關問題'}</summary><ul>${x.sub_items.map((s) => `<li>${s.severity_class ? `<span class="badge">${esc(SEV_ZH[s.severity_class] || s.severity_class)}</span> ` : ''}${esc((s.drugs || []).join('、'))}：${esc(s.basis_zh || '')}${s.action_zh ? '；' + esc(s.action_zh) : ''}</li>`).join('')}</ul></details>` : '';
   const K = x.contract_v110 || {}, evz = { formal_source: '依據：已登錄正式來源', pending_source: '依據：正式來源待登錄（不作為唯一臨床依據）', not_indexed: '依據：未建立索引' }[K.evidence_status] || '';
   const facts = (K.triggering_facts || []).filter((f) => f.type === 'lab').map((f) => `${f.key} ${f.value}`).join('、');
   const src = x.source_zh || evz ? `<details><summary>依據來源${K.evidence_status === 'pending_source' ? '（待登錄）' : ''}</summary>${x.source_zh ? `<p>${esc(x.source_zh)}</p>` : ''}${evz ? `<p>${esc(evz)}</p>` : ''}${facts ? `<p>觸發檢驗值：${esc(facts)}</p>` : ''}${K.source_alignment ? `<p class="msg">${esc(K.source_alignment.source)}：${esc(K.source_alignment.note_zh)}</p>` : ''}<p class="muted">${esc(x.adjudication_zh)}</p></details>` : '';
   const teach = (S.me.perm === 'teacher' || S.me.perm === 'learner') && x.teaching ? `<details><summary>教學對應：${esc((x.teaching.epa || []).map((e) => e.id + ' ' + e.title_zh).join('、'))}</summary><ol>${(x.teaching.questions || []).map((q) => `<li>${esc(q.q_zh)}<div class="muted">${esc(q.answer_zh)}</div></li>`).join('')}</ol></details>` : '';
   return `<li class="card sev-${esc(x.severity_class)}">
     <div class="card-top"><span class="card-n">${i + 1}</span><span class="card-title">${esc(x.title_zh)}</span>
-      <span class="badges"><span class="badge sev">${esc(SEV_ZH[x.severity_class] || x.severity_class)}</span>${x.time_tier_zh_v113 && x.severity_class !== 'review' ? `<span class="badge">時限：${esc(x.time_tier_zh_v113)}</span>` : ''}<span class="badge ev">${esc(x.evidence)}</span>${x.tag_zh ? `<span class="badge">${esc(x.tag_zh)}</span>` : ''}</span></div>
+      <span class="badges"><span class="badge sev">${esc(SEV_ZH[x.severity_class] || x.severity_class)}</span><span class="badge ev">${esc(x.evidence)}</span>${x.tag_zh ? `<span class="badge">${esc(x.tag_zh)}</span>` : ''}</span></div>
     <p class="card-why">${esc(x.why_zh)}</p>
-    <p class="card-act">${esc(x.action_zh)} <span class="owner">｜${esc(x.owner_zh)}｜${esc(x.when_zh)}</span></p>
+    <p class="card-act">${esc(x.action_zh)} <span class="owner">｜${esc(x.owner_zh)}</span></p>${x.retier_v119_zh ? `<p class="muted">時限調整：${esc(x.retier_v119_zh)}</p>` : ''}
     ${sub}${src}${teach}
     <div class="fb" role="group" aria-label="對第 ${i + 1} 項的回饋">
       <button type="button" data-fb="agree" data-rule="${esc(x.rule_id)}" aria-pressed="false">同意</button>
@@ -435,7 +441,7 @@ function labStripHtml(r) {
 function reviewHtml(r) {
   const more = r.review_more || [];
   if (!r.review.length) return '';
-  let h = `<div class="section-title"><h2>本次檢視</h2><span class="count">${r.review_total} 項${more.length ? '（先列 ' + r.review.length + ' 項）' : ''}</span></div><ol class="cards">${r.review.map((x, i) => cardHtml(x, i)).join('')}</ol>`;
+  let h = `<div class="section-title"><h2>下次門診檢視</h2><span class="count">${r.review_total} 項${more.length ? '（先列 ' + r.review.length + ' 項）' : ''}</span></div><ol class="cards">${r.review.map((x, i) => cardHtml(x, i)).join('')}</ol>`;
   if (more.length) h += `<details class="review-more"><summary>其餘 ${more.length} 項（展開）</summary><ol class="cards">${more.map((x, i) => cardHtml(x, i + r.review.length)).join('')}</ol></details>`;
   if (r.review.length + more.length !== r.review_total) h += `<p class="msg err" role="alert">本次檢視列出 ${r.review.length + more.length} 項，與總數 ${r.review_total} 項不符；請以完整結果核對。</p>`;
   return h;
@@ -462,15 +468,20 @@ function renderResult() {
   const DS = r.data_status_v113;   // v11.3 B2／E1：資料狀態列（缺項明示；缺項之規則族列為未評估，不視為正常）
   if (DS) h += `<div class="data-status" role="status" aria-label="資料狀態">${DS.fields.map((f) => `<span class="ds-item${f.ok ? '' : ' ds-miss'}">${esc(f.zh)} ${f.ok ? esc(f.val || '✓') : '✗ 缺'}</span>`).join('')}${U.n ? `<span class="ds-item ds-miss">未解析 ${U.n} 行</span>` : ''}${(DS.not_evaluated || []).map((x) => `<span class="ds-note">本次未評估：${esc(x.zh)}</span>`).join('')}</div>`;
   h += labStripHtml(r);   // v11.6 K11c
-  if (urg) h += `<div class="urgency ${esc(urg.tier)}" role="status"><span>溝通急迫度：${esc(urg.zh)}</span><small>${esc(urg.basis_zh || '')}${r.priority_v113 ? '　｜處理時限：' + esc(r.priority_v113.zh) + (r.priority_v113.acute_facts.length ? '（' + esc(r.priority_v113.acute_facts.join('、')) + '）' : '') : ''}</small></div>`;
+  if (false && urg) h += `<div class="urgency ${esc(urg.tier)}" role="status"><span>溝通急迫度：${esc(urg.zh)}</span><small>${esc(urg.basis_zh || '')}${r.priority_v113 ? '　｜處理時限：' + esc(r.priority_v113.zh) + (r.priority_v113.acute_facts.length ? '（' + esc(r.priority_v113.acute_facts.join('、')) + '）' : '') : ''}</small></div>`;
   const MI = (((r.tier1_shadow || {}).missing_inputs_v109 || {}).ask_user) || [];
   if (MI.length) h += `<div class="panel" style="margin-bottom:12px"><h2>補這些檢驗值，可多判定 ${MI.reduce((n, x) => n + x.unlocks.length, 0)} 項高風險情境</h2><ul>${MI.map((x) => `<li>${esc(x.input)}</li>`).join('')}</ul><p class="muted">未提供時，相關情境列為無法評估，不視為正常。</p></div>`;
   if (U.n) h += `<div class="unevaluated" role="alert"><b>未評估 ${U.n} 行：以下醫囑沒有進入評估，今日清單不完整。</b><ul>${U.lines.map((x) => `<li><span class="code">${esc(x.raw)}</span>　${esc(x.reason_zh)}</li>`).join('')}</ul></div>`;
   if (r.status !== 'ok') h += `<p class="msg">${esc(r.status_zh || '')}</p>`;
-  const T3 = (r.top3_v110 || {}).items || [];
+  const PV = r.priority_v119;   // v11.9 S-013：當日全部列出，其餘補足 3 項；其他收合計數
+  if (PV && PV.shown.length) h += `<div class="panel prio" role="region" aria-label="本床優先處理" style="margin-bottom:12px"><h2>本床優先處理</h2><ol>${PV.shown.map((t) => `<li><span class="badge sev">${esc(t.when_zh)}</span> ${esc(t.title_zh)}</li>`).join('')}</ol>${PV.other_n ? `<p class="muted">${esc(PV.other_zh)}：見下方清單</p>` : ''}</div>`;
+  const AC = r.acb_v119;   // v11.9 S-012
+  if (AC && (AC.listed || []).length) h += `<p class="muted acb">${esc(AC.scale_zh)}：總分 <b>${AC.total}</b>${AC.ge3 ? '（≥3，臨床意義顯著）' : ''}｜${AC.listed.map((x) => `${esc(x.drug)} ${x.score} 分（${esc(x.source_ref)}）`).join('、')}${AC.unlisted_zh ? '｜' + esc(AC.unlisted_zh) : ''}</p>`;
+  else if (AC && AC.error_zh) h += `<p class="muted acb">${esc(AC.error_zh)}</p>`;
+  const T3 = PV ? [] : (r.top3_v110 || {}).items || [];
   if (T3.length > 1) h += `<div class="panel" style="margin-bottom:12px"><h2>今日優先三項</h2><ol>${T3.map((t) => `<li>${esc(t.title_zh)}　<span class="muted">${esc(SEV_ZH[t.severity_class] || t.severity_class)}${t.evidence_status === 'pending_source' ? '・依據待登錄' : ''}</span></li>`).join('')}</ol><p class="muted">${esc(r.top3_v110.basis_zh)}</p></div>`;
-  h += `<div class="section-title"><h2>今日須處理</h2><span class="count">${r.today.length} 項${U.n ? '・清單不完整' : ''}</span></div>`;
-  h += r.today.length ? `<ol class="cards">${r.today.map(cardHtml).join('')}</ol>` : '<p class="muted">本次沒有今日須處理的項目。</p>';
+  h += `<div class="section-title"><h2>待處理（當日／72 小時內）</h2><span class="count">${r.today.length} 項${U.n ? '・清單不完整' : ''}</span></div>`;
+  h += r.today.length ? `<ol class="cards">${r.today.map(cardHtml).join('')}</ol>` : '<p class="muted">本次沒有當日或 72 小時內須處理的項目。</p>';
   h += reviewHtml(r);   // v11.4 #10
   if ((r.demoted || []).length) h += `<details class="demoted"><summary>已依院方設定降級 ${r.demoted.length} 項（未刪除；展開檢視）</summary><ol class="cards">${r.demoted.map((x, i) => cardHtml(x, i).replace('<p class="card-why">', `<p class="muted">降級原因：${esc(x.demote_reason_zh || '')}</p><p class="card-why">`)).join('')}</ol></details>`;
   if (r.stabilize_v96 && r.stabilize_v96.source_hidden_n) h += `<p class="muted">${r.stabilize_v96.source_hidden_n} 項卡片之依據尚未登錄正式來源，已標「依據待登錄」。</p>`;

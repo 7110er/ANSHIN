@@ -20,10 +20,10 @@
     <div><div class="brand-name">安心桃選</div><div class="brand-sub" id="hospitalName">高齡住院用藥評估</div></div>
   </div>
   <nav class="tabs" id="tabs" aria-label="主要功能" hidden>
-    <button type="button" data-view="board" aria-current="page">今日看板</button>
-    <button type="button" data-view="assess">病人評估</button>
-    <button type="button" data-view="dash">成效儀表板</button>
-    <button type="button" data-view="learn">教學歷程</button>
+    <button type="button" data-view="board" aria-current="page">今日待辦</button>
+    <button type="button" data-view="assess">審一位病人</button>
+    <button type="button" data-view="dash">成效</button>
+    <button type="button" data-view="learn">教學</button>
   </nav>
   <div class="who" id="who" hidden>
     <span class="sess-left" id="sessLeft" hidden><span id="sessLeftTxt"></span><button type="button" class="ghost" id="sessExtend">延長</button></span>
@@ -69,7 +69,7 @@
     <div class="assess">
       <section class="panel" id="hisPanel" aria-labelledby="hisH">
         <h2 id="hisH" class="h3">HIS 帶入（選用）</h2>
-        <p class="muted">在院內 <span id="hisSysName">HIS</span> 按「安心桃選擷取」書籤，資料會自動送到本頁；或貼上交換碼。帶入後每欄標示「HIS」，可再修改。病人資料只留在本電腦，不上傳。</p>
+        <p class="muted">在院內 <span id="hisSysName">HIS</span> 按「安心桃選擷取」書籤，資料會自動送到本頁；或貼上交換碼。帶入後每欄標示「HIS」，可再修改。本機分析時，資料只在本電腦處理；本機分析無法使用時，改由 Google Apps Script 伺服器分析（資料會傳送至藥劑科部署之雲端服務）。</p>
         <label class="sr-only" for="hisCode">HIS 交換碼</label><textarea id="hisCode" rows="2" spellcheck="false" placeholder="貼上 HIS 交換碼"></textarea>
         <div class="row-actions"><button type="button" class="btn" id="btnHisPaste">讀入交換碼</button><button type="button" class="btn" id="btnWardRun" hidden>整病房分析</button></div>
         <div id="hisMsg" class="muted" role="status" aria-live="polite"></div>
