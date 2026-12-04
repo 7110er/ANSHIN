@@ -8,7 +8,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const live = (t) => { const el = $('#live'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 30); };
 const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }, del(k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
 // v9.6：前端建置識別＝本檔將此行引號內值換為 64 個 0 後之 SHA-256（build_v96.py 寫入）
-const FRONT_BUILD_ID = '6c2a96790ea2b61174961f83b339e85b526c48be072be6828d2d9a4bd0fd92c4';
+const FRONT_BUILD_ID = '171f0459a8ac5a26dae98a40aa5e89b97a456fc898fe4cc874b45566e7b90624';
 const S = { attest: null, release: null, cfg: null, token: null, session: null, me: null, reauth: null, view: 'board', parse: null, result: null, board: null, draft: {} };
 // ── v9.2 分頁間共享會話憑證（只在同一瀏覽器、同網站、且至少一個已登入分頁仍開著時生效）
 const SESS_CH = (() => { try { return new BroadcastChannel('anshin_v9_sess_share'); } catch (e) { return null; } })();
@@ -175,23 +175,47 @@ function closeReauth(ok) {
 const TIMEOUT_S = Object.assign({ analyze: 90, parse: 90, dashboard: 90 }, window.__ANSHIN_TIMEOUT_OVERRIDE__ || {});   // 覆寫只供端對端測試
 const RETRY_SAFE = ['whoami', 'kanban_list', 'dashboard', 'my_learning', 'teach_queue', 'parse', 'record_result', 'record_results', 'feedback'];   // v10.4：寫入類以 req_id 冪等，可安全重送
 const rid = () => (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)));
+// v11.13 N-01（2026-12-04）：Apps Script 網頁應用程式請求間歇被丟棄（執行項目「失敗 0 秒」，用戶端無回應直到逾時）。
+//   安全清單內之請求：送出後若 20 秒、40 秒仍無回應，以「同一請求內容」重送（analyze 帶同一 req_id，後端以 DUPLICATE_REQUEST 去重）；
+//   先回者為準；DUPLICATE_REQUEST 表示原請求仍在處理，繼續等待原請求；總時限不變（TIMEOUT_S）。寫入類（看板移動、評核、作答）不重送。
+const HEDGE_SAFE = ['whoami', 'attest', 'engine_key', 'parse', 'analyze', 'kanban_list', 'dashboard', 'my_learning', 'teach_queue', 'outcome_report', 'admin_health', 'case_timeline', 'acceptance_due', 'shadow_period_report', 'record_result', 'record_results', 'feedback'];
+const HEDGE_AT_MS = [20000, 40000];
+function apiFetchHedged_(url, bodyStr, totalMs, hedgeAt, fetchFn, onHedge) {
+  return new Promise((resolve) => {
+    let done = false, pending = 0, toFire = hedgeAt.length, lastDup = null;
+    const ctrls = [], timers = [];
+    const finish = (x) => { if (done) return; done = true; timers.forEach(clearTimeout); ctrls.forEach((c) => { try { c.abort(); } catch (e) {} }); resolve(x); };
+    const settleIfIdle = () => { if (!done && pending === 0 && toFire === 0) finish(lastDup ? { j: lastDup } : { err: 'NETWORK' }); };
+    const fire = (n) => {
+      if (done) return;
+      const ac = new AbortController(); ctrls.push(ac); pending++;
+      if (n > 0 && onHedge) { try { onHedge(n); } catch (e) {} }
+      Promise.resolve().then(() => fetchFn(url, { method: 'POST', body: bodyStr, redirect: 'follow', signal: ac.signal })).then((r) => r.json()).then((j) => {
+        pending--; if (done) return;
+        if (j && j.error_code === 'DUPLICATE_REQUEST') { lastDup = j; settleIfIdle(); return; }
+        finish({ j, hedges: n });
+      }, () => { pending--; settleIfIdle(); });
+    };
+    fire(0);
+    hedgeAt.forEach((ms, i) => timers.push(setTimeout(() => { toFire--; fire(i + 1); }, ms)));
+    timers.push(setTimeout(() => finish({ err: 'AbortError' }), totalMs));
+  });
+}
 async function api(action, payload, _retried) {
   if (!S.cfg) return { ok: false, error_zh: '網站設定未完成' };
   const body = { action, payload: payload || {} };
   if (action === 'session_open' || !S.session) body.id_token = S.token; else body.session = S.session.token;
-  const sec = TIMEOUT_S[action] || 45, ac = new AbortController(), to = setTimeout(() => ac.abort(), sec * 1000);
-  let j;
-  try {
-    const r = await fetch(S.cfg.api_url, { method: 'POST', body: JSON.stringify(body), redirect: 'follow', signal: ac.signal });
-    j = await r.json();
-  } catch (e) {
-    clearTimeout(to);
-    if (!_retried && RETRY_SAFE.includes(action)) return api(action, payload, true);
+  const sec = TIMEOUT_S[action] || 45;
+  const hz = await apiFetchHedged_(S.cfg.api_url, JSON.stringify(body), sec * 1000, HEDGE_SAFE.includes(action) ? HEDGE_AT_MS.filter((m) => m < sec * 1000) : [], (u, o) => fetch(u, o),
+    (n) => { S.hedge_n = (S.hedge_n || 0) + 1; live(`後端回應較慢，已自動重送（第 ${n} 次）`); });
+  let j = hz.j;
+  if (!j) {
+    const e = { name: hz.err };
+    if (!_retried && hz.err === 'NETWORK' && RETRY_SAFE.includes(action)) return api(action, payload, true);
     return e && e.name === 'AbortError'
       ? { ok: false, error_code: 'TIMEOUT', error_zh: action === 'analyze' ? '伺服器分析超過 90 秒，結果未產生；請稍後重試或通知藥劑科系統維護者' : `伺服器超過 ${sec} 秒未回應；輸入已保留，請再試一次。` }   // v11.9 S-016
       : { ok: false, error_code: 'NETWORK', error_zh: '無法連線到後端；輸入已保留，請確認網路後再試。' };
   }
-  clearTimeout(to);
   if (j && j.session) setSession(j.session);
   if (j && !j.ok && action !== 'session_open' && /^(SESSION_|TOKEN_)/.test(j.error_code || '') && S.me && !_retried) {
     S.session = null; store.del('anshin_v9_sess');
