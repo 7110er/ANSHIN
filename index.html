@@ -38,7 +38,7 @@
   <section id="view-login" class="view login" aria-labelledby="loginTitle">
     <div class="login-card">
       <h1 id="loginTitle">高齡住院病人用藥評估</h1>
-      <p class="lead">貼上住院醫囑，系統依院內藥品主檔逐行辨識，再依 Beers 2023、STOPP/START v3 與仿單列出今天要處理的事。</p>
+      <p class="lead">貼上住院醫囑，系統依院內藥品主檔逐行辨識，再依 Beers 2023、STOPP/START v3 與仿單列出需處理項目，並標示時限：當日、72 小時內、下次門診。</p>
       <div id="gsiButton" class="gsi"></div>
       <p class="muted" id="loginMsg" role="status"></p>
       <ul class="promise">
@@ -51,7 +51,7 @@
 
   <section id="view-board" class="view" hidden aria-labelledby="boardTitle">
     <div class="view-head">
-      <div><h1 id="boardTitle">今日看板</h1><p class="muted" id="boardSub">每位病人一張卡；拖曳或按箭頭移動欄位。</p></div>
+      <div><h1 id="boardTitle">今日看板</h1><p class="muted" id="boardSub">每位病人一張卡；依時限與更新時間排序；拖曳或按箭頭移動欄位。</p></div>
       <form class="inline" id="addForm" autocomplete="off">
         <label class="field compact"><span>新增病人（化名）</span><input id="addAlias" maxlength="16" required placeholder="例：A床甲"></label>
         <button type="submit" class="primary">加入待評估</button>
@@ -59,6 +59,8 @@
     </div>
     <div class="filters" role="group" aria-label="看板篩選">
       <label class="field compact"><span>單位</span><select id="boardUnit"></select></label>
+      <label class="field compact"><span>搜尋化名或單位</span><input id="bSearch" type="search" maxlength="20" autocomplete="off"></label>
+      <label class="field compact"><span>顯示</span><select id="bFilter"><option value="all">全部</option><option value="todo">有待處理項目</option><option value="overdue">逾時待確認</option><option value="stale">逾 72 小時未更新</option></select></label>
       <button type="button" class="ghost" id="boardRefresh">重新整理</button>
     </div>
     <div class="board" id="board" aria-live="polite"></div>
@@ -85,13 +87,19 @@
             <label class="field"><span>年齡</span><input id="f_age" type="number" inputmode="numeric" min="18" max="120"></label>
             <label class="field"><span>性別</span><select id="f_sex"><option value="">未填</option><option value="M">男</option><option value="F">女</option></select></label>
             <label class="field"><span>體重 kg</span><input id="f_wt" type="number" inputmode="decimal" min="20" max="300" step="0.1"></label>
+            <label class="field"><span>身高 cm</span><input id="f_ht" type="number" inputmode="decimal" min="100" max="230" step="0.1"></label>
             <label class="field"><span>SCr mg/dL</span><input id="f_scr" type="number" inputmode="decimal" min="0.1" max="20" step="0.01"></label>
             <label class="field"><span>SCr 幾天前</span><input id="f_scr_ago" type="number" inputmode="numeric" min="0" max="365"></label>
             <label class="check"><input id="f_dialysis" type="checkbox"> 透析中</label>
+            <label class="check"><input id="f_wt_na" type="checkbox"> 體重無法取得</label>
+            <label class="check"><input id="f_anuria" type="checkbox"> 無尿</label>
           </div>
         </fieldset>
+        <details class="more" open id="cmWrap"><summary id="cmSum">共病（20 項；預設不知道）</summary><p class="hint">「有」才送出對應診斷碼；「不知道」不視為「無」。HIS 帶入之診斷碼自動勾選並標「HIS」。</p><div class="tri-grid" id="cmGrid"></div></details>
+        <details class="more"><summary data-base="衰弱、照護目標與 STOPPFrail">衰弱、照護目標與 STOPPFrail</summary><div id="frailBox"></div></details>
+        <details class="more"><summary data-base="過敏史">過敏史</summary><div id="alBox"></div></details>
         <details class="more">
-          <summary>檢驗、診斷與住院情境（有填才判讀）</summary>
+          <summary data-base="檢驗、其他診斷碼與住院情境（未填則不判讀）">檢驗、其他診斷碼與住院情境（未填則不判讀）</summary>
           <div class="grid g4">
             <label class="field"><span>K</span><input data-lab="K" type="number" step="0.1"></label>
             <label class="field"><span>Na</span><input data-lab="Na" type="number" step="1"></label>
@@ -104,10 +112,10 @@
             <label class="field"><span>白蛋白</span><input data-lab="alb" type="number" step="0.1"></label>
             <label class="field"><span>最低 SBP</span><input data-lab="sbp_min" type="number" step="1"></label>
             <label class="field"><span>最低 HR</span><input data-lab="hr_min" type="number" step="1"></label>
-            <label class="field"><span>檢驗幾天前（無逐項時間時用）</span><input data-lab="lab_days_ago" type="number" step="1"></label>
+            <label class="field"><span>檢驗日距今（HIS 有逐項時間時免填）</span><select data-lab="lab_days_ago"><option value="">未填</option><option value="0">今日</option><option value="2">1–2 天</option><option value="7">3–7 天</option><option value="14">超過 7 天</option></select></label>
           </div>
           <details class="more">
-            <summary>其他檢驗與趨勢（選填；由 HIS 帶入時自動填寫並記錄各項時間）</summary>
+            <summary data-base="其他檢驗與趨勢（HIS 帶入時自動填寫並記錄各項時間）">其他檢驗與趨勢（HIS 帶入時自動填寫並記錄各項時間）</summary>
             <div class="grid g4">
               <label class="field"><span>指尖血糖 72 小時最低 mg/dL</span><input data-lab="poct_glu_min" type="number" step="1"></label>
               <label class="field"><span>指尖血糖最低值幾小時前</span><input data-lab="poct_glu_min_h_ago" type="number" step="1"></label>
@@ -124,7 +132,7 @@
             </div>
           </details>
           <details class="more">
-            <summary>藥物濃度、24 小時變化與停用醫令（v11.3；HIS 帶入時自動填）</summary>
+            <summary data-base="藥物濃度、24 小時變化、已停用醫令（HIS 帶入時自動填）">藥物濃度、24 小時變化、已停用醫令（HIS 帶入時自動填）</summary>
             <div class="grid g4">
               <label class="field"><span>Vancomycin 谷底 mg/L</span><input data-lab="lv_vanco" type="number" step="0.1"></label>
               <label class="field"><span>Valproate mcg/mL</span><input data-lab="lv_vpa" type="number" step="0.1"></label>
@@ -137,7 +145,7 @@
             <label class="field"><span>72 小時內停用之醫令（每行一筆；供抗凝銜接判讀）</span><textarea id="f_stopped" rows="3"></textarea></label>
           </details>
           <details class="more">
-            <summary>危急值影子觀察欄（選填；只記錄、不出卡，待院內核准）</summary>
+            <summary data-base="危急值試行紀錄（選填；只記錄，不產生提醒；院內核准後啟用）">危急值試行紀錄（選填；只記錄，不產生提醒；院內核准後啟用）</summary>
             <div class="grid g4">
               <label class="field"><span>INR</span><input data-lab="inr" type="number" step="0.1"></label>
               <label class="field"><span>ANC /µL</span><input data-lab="anc_per_ul" type="number" step="1"></label>
@@ -153,7 +161,7 @@
             </div>
           </details>
           <details class="more">
-            <summary>血液氣體、乳酸、ECG 與凝血（v11.6；有填才判讀）</summary>
+            <summary data-base="血液氣體、乳酸、心電圖、凝血功能（未填則不判讀）">血液氣體、乳酸、心電圖、凝血功能（未填則不判讀）</summary>
             <div class="grid g4">
               <label class="field"><span>pCO2 mmHg</span><input data-lab="pco2" type="number" step="0.1"></label>
               <label class="field"><span>pO2 mmHg</span><input data-lab="po2" type="number" step="0.1"></label>
@@ -161,17 +169,21 @@
               <label class="field"><span>乳酸 mmol/L</span><input data-lab="lactate" type="number" step="0.01"></label>
               <label class="field"><span>QTc ms</span><input data-lab="qtc" type="number" step="1"></label>
               <label class="field"><span>用藥前 QTc ms</span><input data-lab="qtc_baseline" type="number" step="1"></label>
+              <label class="field"><span>目前 QTc 公式</span><select id="f_qtc_formula"><option value="unknown">不知道</option><option value="bazett">Bazett</option><option value="fridericia">Fridericia</option><option value="other">其他</option></select></label>
+              <label class="field"><span>用藥前 QTc 公式</span><select id="f_qtcb_formula"><option value="unknown">不知道</option><option value="bazett">Bazett</option><option value="fridericia">Fridericia</option><option value="other">其他</option></select></label>
+              <label class="field"><span>心跳（次/分）</span><input id="f_hr" type="number" inputmode="numeric" min="20" max="250" step="1"></label>
               <label class="field"><span>Fibrinogen mg/dL</span><input data-lab="fibrinogen" type="number" step="1"></label>
               <label class="field"><span>血酮 β-OHB mmol/L</span><input data-lab="ketone" type="number" step="0.01"></label>
               <label class="field"><span>PLT 7 日降幅 %</span><input data-lab="plt_drop_pct_7d" type="number" step="1"></label>
             </div>
           </details>
-          <label class="field"><span>ICD-10（以空白或逗號分隔）</span><input id="f_icd" placeholder="例：I48.91 N18.4"></label>
+          <label class="field"><span>其他 ICD-10 診斷碼（共病已勾選者免填；以空白或逗號分隔）</span><input id="f_icd" placeholder="例：I48.91 N18.4"></label>
           <div class="checks">
             <label class="check"><input type="checkbox" data-flag="active_bleeding"> 活動性出血</label>
             <label class="check"><input type="checkbox" data-flag="periop_npo"> 手術日／NPO</label>
             <label class="check"><input type="checkbox" data-flag="tube_or_dysphagia"> 管灌／吞嚥困難</label>
             <label class="check"><input type="checkbox" data-flag="diarrhea"> 腹瀉／脫水</label>
+            <label class="check"><input type="checkbox" data-flag="ben"> 良性種族性中性球低下（BEN；clozapine ANC 分級依此）</label>
           </div>
         </details>
         <fieldset>
@@ -186,9 +198,9 @@
           </div>
           <p class="msg" id="assessMsg" role="status"></p>
         </fieldset>
-        <details id="confirmWrap" class="confirm-wrap" hidden open><summary id="confirmSum">逐行確認表</summary><div id="confirm"></div></details>
+        <details id="confirmWrap" class="confirm-wrap" hidden open><summary id="confirmSum">逐行確認表</summary><div id="confirm"></div><div id="drugMeta"></div></details>
       </form>
-      <div class="result" id="result" aria-live="polite"><div class="empty"><p>貼上醫囑後按「分析」。</p><p class="muted">結果依今日須處理、本次檢視、待補資料與交班排列。</p></div></div>
+      <div class="result" id="result" aria-live="polite"><div class="empty"><p>貼上醫囑後按「分析」。</p><p class="muted">結果依時限排列：當日、72 小時內、下次門診，再列待補資料與交班。</p></div></div>
     </div>
   </section>
 
@@ -197,14 +209,13 @@
       <div class="filters" role="group" aria-label="儀表板篩選">
         <label class="field compact"><span>期間</span><select id="dashDays"><option value="7">近 7 天</option><option value="30">近 30 天</option><option value="90" selected>近 90 天</option><option value="365">近 1 年</option></select></label>
         <label class="field compact"><span>單位</span><select id="dashUnit"></select></label>
-        <button type="button" class="ghost" id="dashHealth" hidden>系統健康檢查</button>
       </div>
     </div>
     <div id="dash"></div>
   </section>
 
   <section id="view-learn" class="view" hidden aria-labelledby="learnTitle">
-    <div class="view-head"><div><h1 id="learnTitle">教學歷程</h1><p class="muted">台灣藥師 EPA5（住院病人用藥評估）：學員先作答，再看系統今日卡，教師評核信賴等級。</p></div></div>
+    <div class="view-head"><div><h1 id="learnTitle">教學歷程</h1><p class="muted">台灣藥師 EPA5（住院病人用藥評估）：學員先作答，再看系統結果；教師記錄本次觀察之監督層級，信賴等級由 CCC 綜合多次觀察決定。</p></div></div>
     <div id="learn"></div>
   </section>
 </main>
@@ -215,6 +226,6 @@
   <div id="reauthGsi"></div>
   <div class="reauth-actions"><button type="button" class="ghost" id="reauthCancel">稍後再登入</button></div>
 </dialog>
-<footer class="foot"><span>臨床決策輔助；處置由主治醫師裁決。急迫度只分當日、72 小時內、下次門診。</span><span id="ver"></span><span id="build"></span><a href="privacy.html">隱私權說明</a></footer>
+<footer class="foot"><span>本系統為臨床決策輔助，處置由主治醫師決定。時限分三級：當日、72 小時內、下次門診。</span><span id="relLabel"></span><details class="sysinfo"><summary>系統資訊</summary><span id="ver"></span> <span id="build"></span> <button type="button" class="ghost" id="dashHealth" hidden>系統健康檢查</button></details><a class="privacy" href="privacy.html">隱私權說明</a></footer>
 </body>
 </html>
