@@ -216,7 +216,7 @@
       }
     },
     "lab_capture_v1": {
-      "bookmarklet": "mvas_capture_v1.3.0", "dx_capture_v1": {"source_zh": "MVAS 住院診斷頁 ICD-10 碼（只取代碼；同一病人以載入鈕號碼集比對）", "max_codes": 30}, "poct_capture_v1": {"source_zh": "MVAS 血糖值頁（日期列＋數值列；格內時:分與數值依序配對，數量不符不擷取）", "window_h": 72}, "height_capture_v1": {"source_zh": "MVAS TPR 表身高列最新值", "range_cm": [100, 230]},
+      "bookmarklet": "mvas_capture_v1.2.0",
       "vital_capture_v1": {
         "source_zh": "MVAS 生命徵象 TPR 繪圖資料（SPValue／PLValue／TPValue；日期列＋分鐘；2026-11-23 院內頁面結構分析）",
         "window_h": 72,
