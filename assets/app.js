@@ -8,7 +8,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const live = (t) => { const el = $('#live'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 30); };
 const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }, del(k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
 // v9.6：前端建置識別＝本檔將此行引號內值換為 64 個 0 後之 SHA-256（build_v96.py 寫入）
-const FRONT_BUILD_ID = '171f0459a8ac5a26dae98a40aa5e89b97a456fc898fe4cc874b45566e7b90624';
+const FRONT_BUILD_ID = '629745def5ee6b3f919c1a58ef41daa532d7d12bcec5ceda2c2850c8023675ca';
 const S = { attest: null, release: null, cfg: null, token: null, session: null, me: null, reauth: null, view: 'board', parse: null, result: null, board: null, draft: {} };
 // ── v9.2 分頁間共享會話憑證（只在同一瀏覽器、同網站、且至少一個已登入分頁仍開著時生效）
 const SESS_CH = (() => { try { return new BroadcastChannel('anshin_v9_sess_share'); } catch (e) { return null; } })();
@@ -912,7 +912,7 @@ function hisToPayload(p) {
     icd: (p.icd || []).join(' '), labs, labs_age_h: Object.assign(age, scrH != null ? { scr: scrH } : {}), flags: Object.assign({}, ...['active_bleeding', 'periop_npo', 'tube_or_dysphagia', 'diarrhea'].filter((k) => p.flags && p.flags[k] === true).map((k) => ({ [k]: true }))), /* v11.6：交換包旗標 */ order_lines: (p.orders || []).map((o) => o.raw).filter((x) => x.trim()),
     order_flags_v2: (p.orders || []).map((o) => (o.flags || []).join(',')),
     stopped_lines_v113: (p.stopped_orders || []).map((o) => o.raw).filter((x) => typeof x === 'string' && x.trim()).slice(0, 40),   // v11.3 A4（C7）：72 小時內停用醫令
-    patient: { age: p.age != null ? String(p.age) : '', sex: p.sex || '', weight_kg: p.weight_kg != null ? String(p.weight_kg) : '',
+    patient: { age: p.age != null ? String(p.age) : '', sex: p.sex || '', weight_kg: p.weight_kg != null ? String(p.weight_kg) : '', height_cm: p.height_cm != null && Number(p.height_cm) >= 100 && Number(p.height_cm) <= 230 ? String(p.height_cm) : '',   /* v11.14 H-01 */
       scr_mg_dl: scrV != null ? scrV : (p.scr_mg_dl != null ? String(p.scr_mg_dl) : ''), scr_days_ago: scrH != null ? String(Math.round(scrH / 24 * 10) / 10) : (p.scr_h_ago != null ? String(Math.ceil(Number(p.scr_h_ago) / 24)) : ''), dialysis: p.dialysis === true } };
 }
 //@@HIS_ADAPTER_END
@@ -923,7 +923,7 @@ async function loadSite() {   // 雜湊須與 release.json site_profile_sha256 �
     siteApply(JSON.parse(txt)); S.siteError = null; const n = document.getElementById('hisSysName'); if (n && SITE.his.system) n.textContent = SITE.his.system; } catch (e) { siteApply(null); S.siteError = '院別設定檔讀取失敗，HIS 帶入已停用'; } }
 function hisFill(d) {
   const set = (id, v, ageH) => { const el = typeof id === 'string' ? $(id) : id; if (!el) return; el.value = v == null ? '' : v; el.classList.toggle('src-his', v !== '' && v != null); el.dataset.src = v !== '' && v != null ? 'his' : ''; el.dataset.ageH = ageH != null ? String(ageH) : ''; el.title = ageH != null ? 'HIS 帶入（' + (ageH < 48 ? Math.round(ageH) + ' 小時前' : Math.round(ageH / 24) + ' 天前') + '）' : ''; };
-  set('#f_alias', d.alias); set('#f_unit', d.unit); set('#f_adm', d.admission_day); set('#f_age', d.patient.age); set('#f_sex', d.patient.sex); set('#f_wt', d.patient.weight_kg);
+  set('#f_alias', d.alias); set('#f_unit', d.unit); set('#f_adm', d.admission_day); set('#f_age', d.patient.age); set('#f_sex', d.patient.sex); set('#f_wt', d.patient.weight_kg); set('#f_ht', d.patient.height_cm);
   set('#f_scr', d.patient.scr_mg_dl, (d.labs_age_h || {}).scr); set('#f_scr_ago', d.patient.scr_days_ago); $('#f_dialysis').checked = d.patient.dialysis; set('#f_icd', d.icd); cm120FromIcd(d.icd, 'his');   // v11.10
   $$('[data-flag]').forEach((el) => { el.checked = !!(d.flags && d.flags[el.dataset.flag]); });   // v11.6：旗標帶入
   $$('[data-lab]').forEach((el) => set(el, d.labs[el.dataset.lab], (d.labs_age_h || {})[el.dataset.lab]));

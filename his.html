@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>安心桃選擷取書籤安裝</title>
+<link rel="icon" href="data:,">
+<style>
+body{font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif;max-width:760px;margin:0 auto;padding:24px;line-height:1.7;color:#1f2933;background:#fff}
+h1{font-size:26px;margin:0 0 8px}h2{font-size:19px;margin-top:28px}
+.lede{color:#3e4c59}.btn{display:inline-flex;align-items:center;min-height:48px;padding:10px 18px;background:#2f6f8f;color:#fff;border-radius:6px;text-decoration:none;font-weight:700}
+.btn:focus{outline:3px solid #f0b429;outline-offset:2px}.alert{background:#fff4e5;border:1px solid #b25e09;padding:8px 12px;border-radius:4px}
+.muted,.hint{color:#52606d;font-size:14px}a{color:#0b5cad}
+</style>
+</head>
+<body>
+<main>
+<h1>安心桃選擷取書籤</h1>
+<p class="lede">在院內電腦的 Chrome 或 Edge 安裝一次。之後在 MVAS 病人頁按書籤，醫囑、檢驗、生命徵象、住院診斷與指尖血糖會帶到安心桃選「審一位病人」，每欄標示「HIS」，由您確認後才送出分析。</p>
+<ol>
+<li>按 Ctrl＋Shift＋B 顯示書籤列。</li>
+<li>把下面的按鈕<strong>拖曳</strong>到書籤列（不要直接點）。</li>
+<li>先在另一個分頁開啟安心桃選並登入；再到 MVAS 開啟病人頁（住院醫囑），按書籤。</li>
+</ol>
+<div id="links" aria-live="polite"><p class="muted">產生中…</p></div>
+<h2>書籤會帶入的資料</h2>
+<ul>
+<li>住院醫囑（排除已停止之醫令；72 小時內停用之長期醫令另列）。</li>
+<li>檢驗（生化、血液、藥物濃度）近 31 日之數值與時間。</li>
+<li>生命徵象 72 小時內之收縮壓、脈搏、體溫；身高、體重、住院日數。</li>
+<li>住院診斷之 ICD-10 碼（只取代碼，用於共病判斷）。</li>
+<li>指尖血糖 72 小時內之數值與時間。</li>
+<li>床號、性別、年齡（歲）。</li>
+</ul>
+<h2>書籤只做這些事</h2>
+<ul>
+<li>只點 MVAS 既有的載入鈕（住院醫囑、檢驗、生命徵象、住院診斷、血糖值），不點任何儲存或送出功能。</li>
+<li>不讀姓名、病歷號、身分證、出生日期、醫師姓名。</li>
+<li>資料只在本機兩個瀏覽器分頁之間傳遞；分析在您的瀏覽器內完成，雲端只存化名、規則代碼與計數。</li>
+<li>無法確認是同一位病人、或畫面格式不符時，該項目不帶入，並在書籤面板說明原因。</li>
+</ul>
+<h2>更新</h2>
+<p>安心桃選升版若書籤有變更，本頁版本號會改變；請刪除舊書籤後重新拖曳安裝。舊書籤仍可使用，但不會帶入新增欄位。</p>
+<p class="hint" id="ver"></p>
+<p><a href="./">回安心桃選</a></p>
+</main>
+<script src="assets/his-install.js"></script>
+</body>
+</html>
