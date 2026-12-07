@@ -68,8 +68,10 @@
 
   <section id="view-assess" class="view" hidden aria-labelledby="assessTitle">
     <div class="view-head"><div><h1 id="assessTitle">病人評估</h1><p class="muted">藥師・住院・單一病人</p></div></div>
-    <div class="assess">
-      <section class="panel" id="hisPanel" aria-labelledby="hisH">
+    <nav class="steps" id="stepNav" aria-label="審視步驟"><button type="button" data-step="1" aria-current="step">① 帶入與確認</button><button type="button" data-step="2" disabled>② 審視</button><button type="button" data-step="3" disabled>③ 傳達</button></nav>
+    <div class="pt-bar" id="ptBar"><div class="pt-row"><span id="ptSum" class="pt-sum">尚未輸入病人</span><span class="pt-act"><button type="button" class="ghost" id="ptEdit" hidden>修改資料</button><button type="button" class="ghost" id="btnClear">換病人</button></span></div><p class="msg" id="assessMsg" role="status"></p></div>
+    <div class="assess" id="assessWrap" data-step="1">
+      <section class="panel" id="hisPanel" aria-labelledby="hisH" data-pane="1">
         <h2 id="hisH" class="h3">HIS 帶入（選用）</h2>
         <p class="muted">在院內 <span id="hisSysName">HIS</span> 按「安心桃選擷取」書籤（<a href="his.html" target="_blank" rel="noopener">安裝說明</a>），資料會自動送到本頁；或貼上交換碼。帶入後每欄標示「HIS」，可再修改。本機分析時，資料只在本電腦處理；本機分析無法使用時，改由 Google Apps Script 伺服器分析（資料會傳送至藥劑科部署之雲端服務）。</p>
         <label class="sr-only" for="hisCode">HIS 交換碼</label><textarea id="hisCode" rows="2" spellcheck="false" placeholder="貼上 HIS 交換碼"></textarea>
@@ -77,7 +79,13 @@
         <div id="hisMsg" class="muted" role="status" aria-live="polite"></div>
         <div id="wardQueue"></div>
       </section>
-      <form class="panel input-panel" id="assessForm" autocomplete="off" novalidate>
+      <form class="panel input-panel" id="assessForm" autocomplete="off" novalidate data-pane="1">
+        <fieldset>
+          <legend>住院醫囑</legend>
+          <p class="hint">可直接自 HIS 複製貼上；序號、日期、院內碼、數量欄可保留。</p>
+          <label class="sr-only" for="f_orders">住院醫囑（每行一筆）</label><textarea id="f_orders" rows="9" spellcheck="false" aria-describedby="trust"></textarea>
+          <div class="trust" id="trust" aria-live="polite"></div>
+        </fieldset>
         <fieldset>
           <legend>病人</legend>
           <div class="grid g3">
@@ -95,7 +103,8 @@
             <label class="check"><input id="f_anuria" type="checkbox"> 無尿</label>
           </div>
         </fieldset>
-        <details class="more" open id="cmWrap"><summary id="cmSum">共病（20 項；預設不知道）</summary><p class="hint">「有」才送出對應診斷碼；「不知道」不視為「無」。HIS 帶入之診斷碼自動勾選並標「HIS」。</p><div class="tri-grid" id="cmGrid"></div></details>
+        <h2 class="h3 supp-h" id="suppH">補充資料（選填；補了會多判讀相關規則）</h2>
+        <details class="more" id="cmWrap"><summary id="cmSum">共病（20 項；預設不知道）</summary><p class="hint">「有」才送出對應診斷碼；「不知道」不視為「無」。HIS 帶入之診斷碼自動勾選並標「HIS」。</p><div class="tri-grid" id="cmGrid"></div></details>
         <details class="more"><summary data-base="衰弱、照護目標與 STOPPFrail">衰弱、照護目標與 STOPPFrail</summary><div id="frailBox"></div></details>
         <details class="more"><summary data-base="過敏史">過敏史</summary><div id="alBox"></div></details>
         <details class="more">
@@ -186,18 +195,11 @@
             <label class="check"><input type="checkbox" data-flag="ben"> 良性種族性中性球低下（BEN；clozapine ANC 分級依此）</label>
           </div>
         </details>
-        <fieldset>
-          <legend>住院醫囑</legend>
-          <p class="hint">可直接自 HIS 複製貼上；序號、日期、院內碼、數量欄可保留。</p>
-          <label class="sr-only" for="f_orders">住院醫囑（每行一筆）</label><textarea id="f_orders" rows="9" spellcheck="false" aria-describedby="trust"></textarea>
-          <div class="trust" id="trust" aria-live="polite"></div>
-          <div class="actions">
+          <div class="actions" id="assessActions">
             <button type="button" id="btnParse">逐行辨識</button>
             <button type="submit" class="primary" id="btnAnalyze">分析</button>
-            <button type="button" class="ghost" id="btnClear">換病人</button>
+            
           </div>
-          <p class="msg" id="assessMsg" role="status"></p>
-        </fieldset>
         <details id="confirmWrap" class="confirm-wrap" hidden open><summary id="confirmSum">逐行確認表</summary><div id="confirm"></div><div id="drugMeta"></div></details>
       </form>
       <div class="result" id="result" aria-live="polite"><div class="empty"><p>貼上醫囑後按「分析」。</p><p class="muted">結果依時限排列：當日、72 小時內、下次門診，再列待補資料與交班。</p></div></div>
