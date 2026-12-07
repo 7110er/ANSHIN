@@ -8,7 +8,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const live = (t) => { const el = $('#live'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 30); };
 const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }, del(k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
 // v9.6：前端建置識別＝本檔將此行引號內值換為 64 個 0 後之 SHA-256（build_v96.py 寫入）
-const FRONT_BUILD_ID = '758e06d672e201f2e51c5ef83bdb09275d99a2b9323e9666d71ab5c470ec48c7';
+const FRONT_BUILD_ID = '3f7899517dfb330df1df560de8ed313200aa4449b412977358d2a9790fd35df9';
 const S = { attest: null, release: null, cfg: null, token: null, session: null, me: null, reauth: null, view: 'board', parse: null, result: null, board: null, draft: {} };
 // ── v9.2 分頁間共享會話憑證（只在同一瀏覽器、同網站、且至少一個已登入分頁仍開著時生效）
 const SESS_CH = (() => { try { return new BroadcastChannel('anshin_v9_sess_share'); } catch (e) { return null; } })();
@@ -366,6 +366,12 @@ function collect() {
   return v122Collect(v120Collect({ alias: v('#f_alias'), unit: v('#f_unit'), admission_day: v('#f_adm'), icd: v('#f_icd'), labs, labs_age_h, flags, order_lines: linesOf(), stopped_lines_v113: stopped,
            patient: { age: v('#f_age'), sex: v('#f_sex'), weight_kg: v('#f_wt'), height_cm: v('#f_ht'), scr_mg_dl: v('#f_scr'), scr_days_ago: v('#f_scr_ago'), dialysis: $('#f_dialysis').checked } }));   // v11.10；v11.11 v122Collect
 }
+// v12.1 R-4：檢查範圍列（查過沒問題 vs 沒查，一眼可分）；D-Q1 兒童宣告
+const V121_ST = { checked: ['已檢查', 'ok'], checked_ingredient: ['已檢查（同成分）', 'ok'], checked_class: ['已檢查（同成分＋類別）', 'ok'], checked_partial: ['已檢查（院內主檔可判定品項）', 'ok'], by_input: ['依輸入', ''], no_data: ['未檢查：無資料', 'na'], not_built: ['未檢查：尚未建置', 'na'], out_of_scope: ['不在範圍', 'out'] };
+function v121Scope(r) { const s = r && r.scope_v121; if (!s || !Array.isArray(s.items)) return '';
+  const li = s.items.map((x) => { const m = V121_ST[x.st] || [x.st, '']; return `<li class="sc-${m[1]}"><b>${esc(x.zh)}</b> ${esc(m[0])}</li>`; }).join('');
+  return (s.notice_zh ? `<p class="scope-ped" role="alert">${esc(s.notice_zh)}</p>` : '') + `<details class="scope-row"><summary>檢查範圍：${s.items.filter((x) => /^checked/.test(x.st)).length} 類已檢查、${s.items.filter((x) => !/^checked/.test(x.st)).length} 類未檢查或不在範圍</summary><ul>${li}</ul><div class="missed"><label>系統漏了這項 <select id="missCls" aria-label="漏判類別">${MISS124.map(([v, z]) => `<option value="${v}">${z}</option>`).join('')}</select></label> <button type="button" class="btn" data-missed="1">回報漏判</button></div></details>`; }
+const MISS124 = [['RENAL', '腎劑量'], ['DOSE', '劑量'], ['TDM', '濃度監測'], ['ALLERGY', '過敏'], ['DUP', '重複'], ['ROUTE', '途徑'], ['NG', '管灌'], ['QTY', '天數總量'], ['RESIST', '培養藥敏'], ['DDI', '交互作用'], ['OTHER', '其他']];   // v12.4 R-5
 function msg(t, err) { const m = $('#assessMsg'); m.textContent = t || ''; m.classList.toggle('err', !!err); if (t) live(t); }
 async function parse() {
   const lines = linesOf();
@@ -547,7 +553,7 @@ function renderResult() {
   if (T3.length > 1) h += `<div class="panel" style="margin-bottom:12px"><h2>今日優先三項</h2><ol>${T3.map((t) => `<li>${esc(t.title_zh)}　<span class="muted">${esc(SEV_ZH[t.severity_class] || t.severity_class)}${t.evidence_status === 'pending_source' ? '・依據待登錄' : ''}</span></li>`).join('')}</ol><p class="muted">${esc(r.top3_v110.basis_zh)}</p></div>`;
   const T1 = r.today.filter((x) => x.severity_class === 'critical'), T2 = r.today.filter((x) => x.severity_class !== 'critical');   // v11.10 S-137：分組標題依時限
   { const nNV = (r.review_total != null ? r.review_total : (r.review || []).length);   // v12.0 B-06：本床優先處理＝時限導覽（每一問題只在下方出現一次）
-    h = `<nav class="prio-nav" aria-label="本床優先處理"><b>本床優先處理</b><a href="#sec-sd" class="${T1.length ? 'hot' : 'zero'}">當日 ${T1.length}</a><a href="#sec-72" class="${T2.length ? 'warm' : 'zero'}">72 小時內 ${T2.length}</a><a href="#sec-nv" class="${nNV ? '' : 'zero'}">下次門診 ${nNV}</a>${U.n ? `<span class="badge sev">未評估醫囑 ${U.n} 行・清單不完整</span>` : ''}</nav>` + h; }
+    h = `<nav class="prio-nav" aria-label="本床優先處理"><b>本床優先處理</b><a href="#sec-sd" class="${T1.length ? 'hot' : 'zero'}">當日 ${T1.length}</a><a href="#sec-72" class="${T2.length ? 'warm' : 'zero'}">72 小時內 ${T2.length}</a><a href="#sec-nv" class="${nNV ? '' : 'zero'}">下次門診 ${nNV}</a>${U.n ? `<span class="badge sev">未評估：${esc(((r.scope_v121 || {}).unevaluated_names || []).join('、') || (U.n + ' 行'))}・清單不完整</span>` : ''}</nav>` + v121Scope(r) + h; }
   if (T1.length) h += `<div class="section-title" id="sec-sd"><h2>當日</h2><span class="count">${T1.length} 項${U.n ? '・清單不完整' : ''}</span></div><ol class="cards">${T1.map((x, i) => cardHtml(x, i)).join('')}</ol>`;
   h += `<div class="section-title" id="sec-72"><h2>72 小時內</h2><span class="count">${T2.length} 項</span></div>`;
   h += T2.length ? `<ol class="cards">${T2.map((x, i) => cardHtml(x, i + T1.length)).join('')}</ol>` : '<p class="muted">本次沒有 72 小時內須處理的項目。</p>';
@@ -789,6 +795,8 @@ document.addEventListener('click', async (e) => {
   if (t.id === 'btnClear') { setStep(1); clearDraft(); $('#assessForm').reset(); $('#confirm').innerHTML = ''; $('#confirmWrap').hidden = true; $('#trust').innerHTML = ''; S.parse = null; S.result = null; $('#result').innerHTML = '<div class="empty"><p>貼上醫囑後按「分析」。</p></div>'; msg(''); $('#f_alias').focus(); return; }
   if (t.dataset.pick) { const [k, ci] = t.dataset.pick.split(':').map(Number); const c = S.parse.rows[k].candidates[ci]; replaceLine(k, c.pick_line); return; }
   if (t.dataset.bfgo != null) { const k = +t.dataset.bfgo, inp = $(`[data-bf="${k}"]`), ing = (inp.value || '').trim(); if (!ing) { inp.focus(); return; } const x = S.parse.rows[k]; replaceLine(k, `${ing} [藥師補登:${String(x.backfill.original_name || '').replace(/[[\]]/g, '')}] ${x.backfill.rest || ''}`.trim()); return; }
+  if (t.dataset.missed) { const c = ($('#missCls') || {}).value || 'OTHER'; if (!S.result || !S.result.encounter_id) { msg('請先完成分析。', true); return; }   // v12.4 R-5：漏判回報進入每月基準候選
+    const r = await api('feedback', { encounter_id: S.result.encounter_id, rule_id: 'MISSED_' + c, decision: 'missed', reason_code: c, req_id: rid() }); if (r.ok) live('已記錄：' + r.decision_zh); else msg(r.error_zh, true); return; }
   if (t.dataset.fb) {
     const rule = t.dataset.rule, reason = t.dataset.fb === 'disagree' ? ($(`[data-reason="${CSS.escape(rule)}"]`, t.closest('.fb')) || {}).value : '';
     if (t.dataset.fb === 'disagree' && !reason) { const w = $('.fb-why', t.closest('.fb')); if (w) w.hidden = false; msg('請先選不同意理由。', true); $(`[data-reason="${CSS.escape(rule)}"]`, t.closest('.fb')).focus(); return; }
@@ -1089,11 +1097,14 @@ function frail120Html() {
 function allergy120Html() {
   return `<div class="tri" role="radiogroup" aria-label="過敏史"><span class="tri-l">過敏史</span>
     <label><input type="radio" name="al_status" id="al_none" value="none"> 無已知過敏</label><label><input type="radio" name="al_status" id="al_yes" value="yes"> 有</label><label><input type="radio" name="al_status" id="al_unk" value="unknown" checked> 不知道</label></div>
-    <div id="alRows" hidden>${[0, 1, 2, 3].map((i) => `<div class="grid g3 al-row"><label class="field compact"><span>過敏成分 ${i + 1}</span><input id="al_ing_${i}" list="alList" maxlength="40" placeholder="成分名，例 amoxicillin"></label>
+    <div id="alRows" hidden>${[0, 1, 2, 3].map((i) => `<div class="grid g3 al-row"><label class="field compact"><span>過敏成分 ${i + 1}</span><input id="al_ing_${i}" list="alList" maxlength="40" placeholder="成分或類別，例 amoxicillin、penicillin、NSAID"></label>
       <label class="field compact"><span>反應</span><select id="al_rx_${i}"><option value="unknown">不知道</option><option value="anaphylaxis">過敏性休克</option><option value="allergy">皮疹或其他過敏</option><option value="intolerance">不耐受（如腸胃不適）</option></select></label></div>`).join('')}
-    <datalist id="alList">${['amoxicillin', 'ampicillin', 'penicillin', 'cefazolin', 'ceftriaxone', 'sulfamethoxazole', 'aspirin', 'ibuprofen', 'diclofenac', 'naproxen', 'morphine', 'codeine', 'tramadol', 'vancomycin', 'ciprofloxacin', 'levofloxacin', 'allopurinol', 'carbamazepine', 'phenytoin', 'contrast', 'iodine'].map((x) => `<option value="${x}">`).join('')}</datalist></div>`;
+    <datalist id="alList">${['amoxicillin', 'ampicillin', 'penicillin', 'cephalosporin', 'NSAID', 'sulfonamide', 'cefazolin', 'ceftriaxone', 'sulfamethoxazole', 'aspirin', 'ibuprofen', 'diclofenac', 'naproxen', 'morphine', 'codeine', 'tramadol', 'vancomycin', 'ciprofloxacin', 'levofloxacin', 'allopurinol', 'carbamazepine', 'phenytoin', 'contrast', 'iodine'].map((x) => `<option value="${x}">`).join('')}</datalist></div>`;
 }
 function al120Sync() { const y = ($('input[name="al_status"]:checked') || {}).value === 'yes'; $('#alRows').hidden = !y; }
+// v12.4：藥敏文字 → [{org, abx, sir}]（每行「菌名: 藥名 S／I／R, …」）
+function culture124(txt) { const out = []; String(txt || '').split(/\n/).slice(0, 10).forEach((ln) => { const m = ln.split(/[:：]/); if (m.length < 2) return; const org = m[0].trim().slice(0, 40);
+  m.slice(1).join(':').split(/[,，;；]/).forEach((e) => { const q = e.trim().match(/^(.+?)\s+(SDD|S|I|R)$/i); if (q) out.push({ org, abx: q[1].trim().toLowerCase().slice(0, 40), sir: q[2].toUpperCase() }); }); }); return out.slice(0, 30); }
 // 每藥適應症與療程、已停用勾選（S-127、S-128、S-224）
 const IND120 = {
   ppi: [['gerd', '胃食道逆流'], ['pud_tx', '消化性潰瘍治療'], ['bleed_prev', '出血預防（抗栓藥併用）'], ['nsaid_prot', 'NSAID 或類固醇保護'], ['erosive', '糜爛性食道炎'], ['barrett', 'Barrett 食道'], ['hypersecretory', '病理性高分泌']],
@@ -1131,6 +1142,7 @@ function v120Collect(d) {
   const comorb = {}; CM120.forEach(([k]) => { comorb[k] = cm120Val(k); });
   const codes = cm120Codes(); if (dm.some((x) => x.ind === 'af') && !codes.includes('I48.91')) codes.push('I48.91');   // 抗凝適應症選心房顫動 → 送出 I48（NVAF 劑量判讀）
   if (codes.length) d.icd = [d.icd].concat(codes).filter(Boolean).join(' ');
+  d.v124 = { culture: culture124(($('#f_culture') || {}).value || '') };   // v12.4：藥敏
   const items = [0, 1, 2, 3].map((i) => ({ ing: (($(`#al_ing_${i}`) || {}).value || '').trim(), rx: ($(`#al_rx_${i}`) || {}).value || 'unknown' })).filter((x) => x.ing);
   d.v120 = { comorb, hf: { ef: ($('#hf_ef') || {}).value, sympt: ($('#hf_sympt') || {}).value, decomp: ($('#hf_decomp') || {}).value }, child_pugh: ($('#cp_class') || {}).value,
     cfs: ($('#f_cfs') || {}).value, care_goal: ($('#f_goal') || {}).value, sf: { g1: ($('#sf_g1') || {}).value, g2: ($('#sf_g2') || {}).value, g3: ($('#sf_g3') || {}).value },

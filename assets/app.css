@@ -396,3 +396,9 @@ html { scroll-padding-top: 88px; }
 .sys-health > summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; color: var(--brand); font-weight: 700; }
 #dash .chart, #dash figure { min-width: 0; max-width: 100%; overflow-x: auto; }
 #dash .kpis { min-width: 0; }
+
+/* v12.1 R-4：檢查範圍列 */
+.scope-row{margin:.5rem 0;font-size:.95rem}.scope-row summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600}.scope-row ul{display:flex;flex-wrap:wrap;gap:.25rem .75rem;list-style:none;padding:0;margin:.25rem 0}.scope-row li{padding:.15rem .5rem;border-radius:4px;background:#eef2f6}.scope-row li.sc-na{background:#fff4e5;color:#7a4b00}.scope-row li.sc-out{background:#eceff1;color:#455a64}.scope-ped{background:#fff4e5;border-left:4px solid #b26a00;padding:.5rem .75rem;margin:.5rem 0;color:#3e2700}
+
+/* v12.4 R-5 */
+.scope-row .missed{margin-top:.5rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.scope-row .missed select,.scope-row .missed .btn{min-height:48px}

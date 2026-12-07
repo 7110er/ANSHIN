@@ -107,6 +107,7 @@
         <details class="more" id="cmWrap"><summary id="cmSum">共病（20 項；預設不知道）</summary><p class="hint">「有」才送出對應診斷碼；「不知道」不視為「無」。HIS 帶入之診斷碼自動勾選並標「HIS」。</p><div class="tri-grid" id="cmGrid"></div></details>
         <details class="more"><summary data-base="衰弱、照護目標與 STOPPFrail">衰弱、照護目標與 STOPPFrail</summary><div id="frailBox"></div></details>
         <details class="more"><summary data-base="過敏史">過敏史</summary><div id="alBox"></div></details>
+        <details class="more"><summary data-base="培養藥敏">培養藥敏（選填）</summary><label class="field"><span>每行一菌：菌名: 藥名 S／I／R，以逗號分隔</span><textarea id="f_culture" rows="3" maxlength="800" placeholder="E. coli: cefazolin R, ceftriaxone S, piperacillin/tazobactam I"></textarea></label></details>
         <details class="more">
           <summary data-base="檢驗、其他診斷碼與住院情境（未填則不判讀）">檢驗、其他診斷碼與住院情境（未填則不判讀）</summary>
           <div class="grid g4">
@@ -144,6 +145,7 @@
             <summary data-base="藥物濃度、24 小時變化、已停用醫令（HIS 帶入時自動填）">藥物濃度、24 小時變化、已停用醫令（HIS 帶入時自動填）</summary>
             <div class="grid g4">
               <label class="field"><span>Vancomycin 谷底 mg/L</span><input data-lab="lv_vanco" type="number" step="0.1"></label>
+              <label class="field"><span>谷底採於第幾劑前</span><input data-lab="vanco_dose_no" type="number" step="1" min="1" max="60" placeholder="例 4"></label>
               <label class="field"><span>Valproate mcg/mL</span><input data-lab="lv_vpa" type="number" step="0.1"></label>
               <label class="field"><span>Voriconazole 谷底 mg/L</span><input data-lab="lv_voriconazole" type="number" step="0.1"></label>
               <label class="field"><span>Na 24 小時變化 mmol/L</span><input data-lab="na_delta_24h" type="number" step="0.1"></label>
