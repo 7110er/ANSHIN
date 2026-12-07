@@ -8,7 +8,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const live = (t) => { const el = $('#live'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 30); };
 const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }, del(k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
 // v9.6：前端建置識別＝本檔將此行引號內值換為 64 個 0 後之 SHA-256（build_v96.py 寫入）
-const FRONT_BUILD_ID = '171f0459a8ac5a26dae98a40aa5e89b97a456fc898fe4cc874b45566e7b90624';
+const FRONT_BUILD_ID = '0d4e9457127cb913ced49bad200fad204902df362001f9f702bed71d51b17ff4';
 const S = { attest: null, release: null, cfg: null, token: null, session: null, me: null, reauth: null, view: 'board', parse: null, result: null, board: null, draft: {} };
 // ── v9.2 分頁間共享會話憑證（只在同一瀏覽器、同網站、且至少一個已登入分頁仍開著時生效）
 const SESS_CH = (() => { try { return new BroadcastChannel('anshin_v9_sess_share'); } catch (e) { return null; } })();
@@ -93,6 +93,12 @@ async function engineCompute(d, _retried) {
   return { r: Object.assign({ ok: true, engine_site: 'browser' }, er), rec: { alias: er.alias, unit: er.unit, today: er.today, review: er.review, demoted: er.demoted || [], pending_cards: er.pending_cards || [],
     urgency: er.urgency, unevaluated: { n: er.unevaluated ? er.unevaluated.n : 0 }, counts: out.counts, engine_ms: er.engine_ms, timing_v99: er.timing_v99, shadow_v10: er.shadow_v10 || [], tier1_shadow_v108: ((er.tier1_shadow || {}).items || []).map((x) => ({ situation: x.situation, status: x.status })),
     settings_sha: er.settings_sha, code_build_id: er.code_build_id, events: out.events || {} } };
+}
+// v11.15 A-03：逾時後提供重試（先重新啟動本機引擎）
+function v124RetryPanel() {
+  const box = $('#result'); if (!box) return;
+  box.innerHTML = `<div class="panel" role="alert"><h2>本次未產生結果</h2><p>${esc(ENG.fallback_zh ? '本機引擎未啟動：' + ENG.fallback_zh + '；伺服器判讀超過 90 秒。' : '伺服器判讀超過 90 秒。')}輸入已保留。</p><button type="button" class="btn primary" id="btnRetryEng">重新啟動本機引擎並再分析</button></div>`;
+  $('#btnRetryEng').addEventListener('click', () => { engReset(); ENG.fallback_zh = ''; analyze(); });
 }
 async function engineAnalyze(d) {
   const e = await ensureEngine();
@@ -417,10 +423,12 @@ async function analyze(e) {
   if (!S.parse || S.parse.text !== linesOf().join('\n')) { const p = await parse(); if (!p) return; }
   { const wg = v120WeightGate(); if (wg) { msg(wg, true); $('#f_wt').focus(); return; } }   // v11.10 S-129
   if (S.parse.rows.some((x) => x.status === 'ambiguous')) { msg('有醫囑需選擇品項，選完才能分析。', true); $('#confirm').scrollIntoView({ block: 'start' }); return; }
+  if (S.attest && !S.attest.ok) { msg('系統更新中，暫停判讀（部署驗證未通過：' + S.attest.reasons.join('；') + '）。請通知藥劑科系統維護者；輸入已保留。', true); return; }   // v11.15 A-02
   const btn = $('#btnAnalyze'); btn.disabled = true; const t0 = Date.now();
-  const tick = setInterval(() => msg(`分析中…已 ${Math.round((Date.now() - t0) / 1000)} 秒。逐行確認表可先檢視；結果回來後自動展開。`), 1000);
+  const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); msg(`分析中…已 ${s} 秒。` + (s >= 10 && ENG.fallback_zh ? `本機引擎未啟動（${ENG.fallback_zh}），改由伺服器判讀，最長等候 90 秒。` : '逐行確認表可先檢視；結果回來後自動展開。')); }, 1000);   // v11.15 A-03
   const r = await engineAnalyze(d);
   clearInterval(tick); btn.disabled = false;
+  if (!r.ok && r.error_code === 'TIMEOUT') { api('client_event', { kind: 'analyze_timeout', sec: Math.round((Date.now() - t0) / 1000), reason: ENG.fallback_zh || '伺服器未回應' }).catch(() => {}); v124RetryPanel(); }   // v11.15 A-03
   if (!r.ok) { msg(r.error_zh, true); if (r.system_error) { S.result = null; $('#result').innerHTML = `<div class="sys-error" role="alert"><b>系統錯誤：本次結果無效，未輸出任何建議。</b><p>${esc(r.error_zh)}</p><p>請重新整理頁面後再分析；仍失敗請回報維護者。</p></div>`; } return; }
   S.result = r; fieldLog122(r); const sec = (n) => (n == null ? '—' : (n / 1000).toFixed(1));
   const tm = r.engine_site === 'browser' ? `（本次 ${sec(Date.now() - t0)} 秒：本機判讀 ${sec(r.engine_ms)}）` : (r.timing_v99 ? `（本次 ${sec(Date.now() - t0)} 秒：伺服器分析${ENG.fallback_zh ? '，' + ENG.fallback_zh : ''}；後端 ${sec(r.server_ms)}）` : '');
@@ -811,8 +819,9 @@ async function attestCheck() {
   }
   S.attest = { ok: reasons.length === 0, reasons, raw: r };
   const b = $('#attestBanner');
-  if (reasons.length) { b.hidden = false; b.textContent = `部署驗證未通過：${reasons.join('；')}。本頁只供測試，不得用於臨床。`; }
+  if (reasons.length) { b.hidden = false; b.textContent = `部署驗證未通過：${reasons.join('；')}。系統更新中，暫停判讀；請通知藥劑科系統維護者。`; }
   else b.hidden = true;
+  const ba = $('#btnAnalyze'); if (ba) { ba.disabled = !!reasons.length; ba.title = reasons.length ? '系統更新中，暫停判讀' : ''; }   // v11.15 A-02
   $('#relLabel').textContent = `版本 ${rel ? rel.label : '—'}`;
   $('#build').textContent = `發布 ${rel ? rel.label : '—'}｜網站 ${FRONT_BUILD_ID.slice(0, 8)}｜後端 ${String(r && r.build_id || '—').slice(0, 8)}${reasons.length ? '（未驗證）' : '（已驗證）'}`;
 }
@@ -912,7 +921,7 @@ function hisToPayload(p) {
     icd: (p.icd || []).join(' '), labs, labs_age_h: Object.assign(age, scrH != null ? { scr: scrH } : {}), flags: Object.assign({}, ...['active_bleeding', 'periop_npo', 'tube_or_dysphagia', 'diarrhea'].filter((k) => p.flags && p.flags[k] === true).map((k) => ({ [k]: true }))), /* v11.6：交換包旗標 */ order_lines: (p.orders || []).map((o) => o.raw).filter((x) => x.trim()),
     order_flags_v2: (p.orders || []).map((o) => (o.flags || []).join(',')),
     stopped_lines_v113: (p.stopped_orders || []).map((o) => o.raw).filter((x) => typeof x === 'string' && x.trim()).slice(0, 40),   // v11.3 A4（C7）：72 小時內停用醫令
-    patient: { age: p.age != null ? String(p.age) : '', sex: p.sex || '', weight_kg: p.weight_kg != null ? String(p.weight_kg) : '',
+    patient: { age: p.age != null ? String(p.age) : '', sex: p.sex || '', weight_kg: p.weight_kg != null ? String(p.weight_kg) : '', height_cm: p.height_cm != null && Number(p.height_cm) >= 100 && Number(p.height_cm) <= 230 ? String(p.height_cm) : '',   /* v11.14 H-01 */
       scr_mg_dl: scrV != null ? scrV : (p.scr_mg_dl != null ? String(p.scr_mg_dl) : ''), scr_days_ago: scrH != null ? String(Math.round(scrH / 24 * 10) / 10) : (p.scr_h_ago != null ? String(Math.ceil(Number(p.scr_h_ago) / 24)) : ''), dialysis: p.dialysis === true } };
 }
 //@@HIS_ADAPTER_END
@@ -923,7 +932,7 @@ async function loadSite() {   // 雜湊須與 release.json site_profile_sha256 �
     siteApply(JSON.parse(txt)); S.siteError = null; const n = document.getElementById('hisSysName'); if (n && SITE.his.system) n.textContent = SITE.his.system; } catch (e) { siteApply(null); S.siteError = '院別設定檔讀取失敗，HIS 帶入已停用'; } }
 function hisFill(d) {
   const set = (id, v, ageH) => { const el = typeof id === 'string' ? $(id) : id; if (!el) return; el.value = v == null ? '' : v; el.classList.toggle('src-his', v !== '' && v != null); el.dataset.src = v !== '' && v != null ? 'his' : ''; el.dataset.ageH = ageH != null ? String(ageH) : ''; el.title = ageH != null ? 'HIS 帶入（' + (ageH < 48 ? Math.round(ageH) + ' 小時前' : Math.round(ageH / 24) + ' 天前') + '）' : ''; };
-  set('#f_alias', d.alias); set('#f_unit', d.unit); set('#f_adm', d.admission_day); set('#f_age', d.patient.age); set('#f_sex', d.patient.sex); set('#f_wt', d.patient.weight_kg);
+  set('#f_alias', d.alias); set('#f_unit', d.unit); set('#f_adm', d.admission_day); set('#f_age', d.patient.age); set('#f_sex', d.patient.sex); set('#f_wt', d.patient.weight_kg); set('#f_ht', d.patient.height_cm);
   set('#f_scr', d.patient.scr_mg_dl, (d.labs_age_h || {}).scr); set('#f_scr_ago', d.patient.scr_days_ago); $('#f_dialysis').checked = d.patient.dialysis; set('#f_icd', d.icd); cm120FromIcd(d.icd, 'his');   // v11.10
   $$('[data-flag]').forEach((el) => { el.checked = !!(d.flags && d.flags[el.dataset.flag]); });   // v11.6：旗標帶入
   $$('[data-lab]').forEach((el) => set(el, d.labs[el.dataset.lab], (d.labs_age_h || {})[el.dataset.lab]));
