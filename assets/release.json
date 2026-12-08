@@ -1,23 +1,23 @@
 {
  "schema": "site_release_v1",
- "label": "v12.5",
- "code_build_id": "65bd5f42419f84263e91163b4fd0dae6565bf6c53efacb1bded1b6a3e839a12f",
- "frontend_build_id": "c12ad327d717bb9d8e0e8626e3dc4b331957ed4ab6026a7e8db2113f8f27f23a",
- "code_gs_sha256": "44397db3222576969f1334ac18db989a5b855f42dfb4698d3bdb4ce9ee1c936b",
+ "label": "v12.6",
+ "code_build_id": "1b1f0d12b69db30879301a899f9ba6e426a7fb9aea3399670fa8bf6ba034fd36",
+ "frontend_build_id": "921f0a907061d57d5c1a429829176c08f4624c940feba981fa2e4c27484dc96e",
+ "code_gs_sha256": "e0ca68b0b5211ea94dc8f72f280378a0788d1b8bfcffd37a5b03cbca7ca15109",
  "rules": {
-  "BUILD_FINGERPRINT.json": "72eb3db0325397b99fa17658719cbcaefc254033ab6cbafa892e98ca3d467d5b",
-  "runtime_manifest_v1.json": "de571c10d14e6fc0db8fada8cb12bd54d7ccee773dfb2c6aacedc28d8c88631c"
+  "BUILD_FINGERPRINT.json": "a34c0f8d2bd93e9a879eae1fa4cba46f29ae6d281dc8a6ded05439353983d563",
+  "runtime_manifest_v1.json": "258f42553dea6a6d963a50c388b29081fdc16ce21a944b480b12598d9e08819d"
  },
  "note_zh": "網站登入後以後端「attest」實讀之值逐欄比對本檔；任一不符即顯示紅色橫幅，結果只供測試。",
  "site_profile_sha256": "2445dc8e5f024867564526a61eb136753027cd1f28025cf7a8265d1d13c88f45",
  "pack": {
-  "file": "assets/pack_a3e7183a7126d3da.bin",
+  "file": "assets/pack_42dcf2d1074cfa09.bin",
   "kid": "a740d1aa413b52f2",
   "key_rotated": false,
-  "sha_cipher": "a3e7183a7126d3da4daaf8005e45e08c80c44df1be3607d15585fedbb86ec1fd",
-  "sha_plain": "b5642c03b7632c12f5e223056027627f98854cfb6b5fd39969e2a916001ba473",
-  "bytes": 4975958,
-  "plain_bytes": 42516089,
+  "sha_cipher": "42dcf2d1074cfa09f371f487a285973429a86a903ede85d782e9300dd4b49755",
+  "sha_plain": "fb2e1bc1aa89665f6abc6a8fc3ffb328f289bd07717f73defc9d54917be20c43",
+  "bytes": 4988418,
+  "plain_bytes": 42585486,
   "files": 238
  }
 }

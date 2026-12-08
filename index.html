@@ -38,7 +38,7 @@
   <section id="view-login" class="view login" aria-labelledby="loginTitle">
     <div class="login-card">
       <h1 id="loginTitle">住院病人用藥評估</h1><p class="muted">成人、住院；未滿 18 歲僅檢查過敏與重複醫令</p>
-      <p class="lead">貼上住院醫囑，系統依院內藥品主檔逐行辨識，再依 Beers 2023、STOPP/START v3 與仿單列出需處理項目，並標示時限：當日、72 小時內、下次門診。</p>
+      <p class="lead">貼上住院醫囑，系統依院內藥品主檔逐行辨識，再依 Beers 2023、STOPP/START v3 與仿單列出需處理項目，並標示時限：當日、72 小時內、例行討論（本次住院）。</p>
       <div id="gsiButton" class="gsi"></div>
       <p class="muted" id="loginMsg" role="status"></p>
       <ul class="promise">
@@ -104,7 +104,7 @@
           </div>
         </fieldset>
         <h2 class="h3 supp-h" id="suppH">補充資料（選填；補了會多判讀相關規則）</h2>
-        <details class="more" id="cmWrap"><summary id="cmSum">共病（20 項；預設不知道）</summary><p class="hint">「有」才送出對應診斷碼；「不知道」不視為「無」。HIS 帶入之診斷碼自動勾選並標「HIS」。</p><div class="tri-grid" id="cmGrid"></div></details>
+        <details class="more" id="cmWrap"><summary id="cmSum">共病（21 項；預設不知道）</summary><p class="hint">「有」才送出對應診斷碼；「不知道」不視為「無」。HIS 帶入之診斷碼自動勾選並標「HIS」。</p><div class="tri-grid" id="cmGrid"></div></details>
         <details class="more"><summary data-base="衰弱、照護目標與 STOPPFrail">衰弱、照護目標與 STOPPFrail</summary><div id="frailBox"></div></details>
         <details class="more"><summary data-base="過敏史">過敏史</summary><div id="alBox"></div></details>
         <details class="more"><summary data-base="培養藥敏">培養藥敏（選填）</summary><label class="field"><span>每行一菌：菌名: 藥名 S／I／R，以逗號分隔</span><textarea id="f_culture" rows="3" maxlength="800" placeholder="E. coli: cefazolin R, ceftriaxone S, piperacillin/tazobactam I"></textarea></label></details>
@@ -205,7 +205,7 @@
           </div>
         <details id="confirmWrap" class="confirm-wrap" hidden open><summary id="confirmSum">逐行確認表</summary><div id="confirm"></div><div id="drugMeta"></div></details>
       </form>
-      <div class="result" id="result" aria-live="polite"><div class="empty"><p>貼上醫囑後按「分析」。</p><p class="muted">結果依時限排列：當日、72 小時內、下次門診，再列待補資料與交班。</p></div></div>
+      <div class="result" id="result" aria-live="polite"><div class="empty"><p>貼上醫囑後按「分析」。</p><p class="muted">結果依時限排列：當日、72 小時內、例行討論（本次住院），再列待補資料與交班。</p></div></div>
     </div>
   </section>
 
@@ -231,6 +231,6 @@
   <div id="reauthGsi"></div>
   <div class="reauth-actions"><button type="button" class="ghost" id="reauthCancel">稍後再登入</button></div>
 </dialog>
-<footer class="foot"><span>本系統為臨床決策輔助，處置由主治醫師決定。時限分三級：當日、72 小時內、下次門診。</span><span id="relLabel"></span><details class="sysinfo"><summary>系統資訊</summary><span id="ver"></span> <span id="build"></span> <button type="button" class="ghost" id="dashHealth" hidden>系統健康檢查</button></details><a class="privacy" href="privacy.html">隱私權說明</a></footer>
+<footer class="foot"><span>本系統為臨床決策輔助，處置由主治醫師決定。時限分三級：當日、72 小時內、例行討論（本次住院）。</span><span id="relLabel"></span><details class="sysinfo"><summary>系統資訊</summary><span id="ver"></span> <span id="build"></span> <button type="button" class="ghost" id="dashHealth" hidden>系統健康檢查</button></details><a class="privacy" href="privacy.html">隱私權說明</a></footer>
 </body>
 </html>
