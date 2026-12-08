@@ -8,7 +8,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const live = (t) => { const el = $('#live'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 30); };
 const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }, del(k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
 // v9.6：前端建置識別＝本檔將此行引號內值換為 64 個 0 後之 SHA-256（build_v96.py 寫入）
-const FRONT_BUILD_ID = '3f7899517dfb330df1df560de8ed313200aa4449b412977358d2a9790fd35df9';
+const FRONT_BUILD_ID = 'c12ad327d717bb9d8e0e8626e3dc4b331957ed4ab6026a7e8db2113f8f27f23a';
 const S = { attest: null, release: null, cfg: null, token: null, session: null, me: null, reauth: null, view: 'board', parse: null, result: null, board: null, draft: {} };
 // ── v9.2 分頁間共享會話憑證（只在同一瀏覽器、同網站、且至少一個已登入分頁仍開著時生效）
 const SESS_CH = (() => { try { return new BroadcastChannel('anshin_v9_sess_share'); } catch (e) { return null; } })();
@@ -370,7 +370,7 @@ function collect() {
 const V121_ST = { checked: ['已檢查', 'ok'], checked_ingredient: ['已檢查（同成分）', 'ok'], checked_class: ['已檢查（同成分＋類別）', 'ok'], checked_partial: ['已檢查（院內主檔可判定品項）', 'ok'], by_input: ['依輸入', ''], no_data: ['未檢查：無資料', 'na'], not_built: ['未檢查：尚未建置', 'na'], out_of_scope: ['不在範圍', 'out'] };
 function v121Scope(r) { const s = r && r.scope_v121; if (!s || !Array.isArray(s.items)) return '';
   const li = s.items.map((x) => { const m = V121_ST[x.st] || [x.st, '']; return `<li class="sc-${m[1]}"><b>${esc(x.zh)}</b> ${esc(m[0])}</li>`; }).join('');
-  return (s.notice_zh ? `<p class="scope-ped" role="alert">${esc(s.notice_zh)}</p>` : '') + `<details class="scope-row"><summary>檢查範圍：${s.items.filter((x) => /^checked/.test(x.st)).length} 類已檢查、${s.items.filter((x) => !/^checked/.test(x.st)).length} 類未檢查或不在範圍</summary><ul>${li}</ul><div class="missed"><label>系統漏了這項 <select id="missCls" aria-label="漏判類別">${MISS124.map(([v, z]) => `<option value="${v}">${z}</option>`).join('')}</select></label> <button type="button" class="btn" data-missed="1">回報漏判</button></div></details>`; }
+  return (s.notice_zh ? `<p class="scope-ped" role="alert">${esc(s.notice_zh)}</p>` : '') + `<details class="scope-row"><summary>檢查範圍：${s.items.filter((x) => /^checked/.test(x.st)).length} 類已檢查、${s.items.filter((x) => !/^checked/.test(x.st)).length} 類未檢查或不在範圍</summary><ul>${li}</ul><p class="muted">未檢查（無資料）＝未評估，不代表無問題；管灌未列入者＝劑型無法判定，不代表可磨粉。</p><div class="missed"><label>系統漏了這項 <select id="missCls" aria-label="漏判類別">${MISS124.map(([v, z]) => `<option value="${v}">${z}</option>`).join('')}</select></label> <button type="button" class="btn" data-missed="1">回報漏判</button></div></details>`; }
 const MISS124 = [['RENAL', '腎劑量'], ['DOSE', '劑量'], ['TDM', '濃度監測'], ['ALLERGY', '過敏'], ['DUP', '重複'], ['ROUTE', '途徑'], ['NG', '管灌'], ['QTY', '天數總量'], ['RESIST', '培養藥敏'], ['DDI', '交互作用'], ['OTHER', '其他']];   // v12.4 R-5
 function msg(t, err) { const m = $('#assessMsg'); m.textContent = t || ''; m.classList.toggle('err', !!err); if (t) live(t); }
 async function parse() {
@@ -1097,8 +1097,8 @@ function frail120Html() {
 function allergy120Html() {
   return `<div class="tri" role="radiogroup" aria-label="過敏史"><span class="tri-l">過敏史</span>
     <label><input type="radio" name="al_status" id="al_none" value="none"> 無已知過敏</label><label><input type="radio" name="al_status" id="al_yes" value="yes"> 有</label><label><input type="radio" name="al_status" id="al_unk" value="unknown" checked> 不知道</label></div>
-    <div id="alRows" hidden>${[0, 1, 2, 3].map((i) => `<div class="grid g3 al-row"><label class="field compact"><span>過敏成分 ${i + 1}</span><input id="al_ing_${i}" list="alList" maxlength="40" placeholder="成分或類別，例 amoxicillin、penicillin、NSAID"></label>
-      <label class="field compact"><span>反應</span><select id="al_rx_${i}"><option value="unknown">不知道</option><option value="anaphylaxis">過敏性休克</option><option value="allergy">皮疹或其他過敏</option><option value="intolerance">不耐受（如腸胃不適）</option></select></label></div>`).join('')}
+    <div id="alRows" hidden><p class="hint">可填成分或類別（penicillin、cephalosporin、NSAID、sulfa）；「cefa」視為 cephalosporin 類，輸入 cefazolin 才算單一成分。</p>${[0, 1, 2, 3].map((i) => `<div class="grid g3 al-row"><label class="field compact"><span>過敏成分 ${i + 1}</span><input id="al_ing_${i}" list="alList" maxlength="40" placeholder="成分或類別，例 amoxicillin、penicillin、NSAID"></label>
+      <label class="field compact"><span>反應</span><select id="al_rx_${i}"><option value="unknown">不知道</option><option value="anaphylaxis">過敏性休克</option><option value="allergy">皮疹或其他過敏</option><option value="intolerance">不耐受（如腸胃不適）</option><option value="scar">SJS／TEN／DRESS（嚴重皮膚反應）</option></select></label></div>`).join('')}
     <datalist id="alList">${['amoxicillin', 'ampicillin', 'penicillin', 'cephalosporin', 'NSAID', 'sulfonamide', 'cefazolin', 'ceftriaxone', 'sulfamethoxazole', 'aspirin', 'ibuprofen', 'diclofenac', 'naproxen', 'morphine', 'codeine', 'tramadol', 'vancomycin', 'ciprofloxacin', 'levofloxacin', 'allopurinol', 'carbamazepine', 'phenytoin', 'contrast', 'iodine'].map((x) => `<option value="${x}">`).join('')}</datalist></div>`;
 }
 function al120Sync() { const y = ($('input[name="al_status"]:checked') || {}).value === 'yes'; $('#alRows').hidden = !y; }
