@@ -378,7 +378,7 @@ html { scroll-padding-top: 88px; }
 /* B-06：時限導覽 */
 .prio-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .prio-nav b { margin-right: 4px; }
-.prio-nav a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 999px; background: var(--info-soft); color: var(--ink); text-decoration: none; font-weight: 700; }
+.prio-nav a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 12px; border-radius: 999px; background: var(--info-soft); color: var(--ink); text-decoration: none; font-weight: 700; }
 .prio-nav a.hot { background: var(--today-soft); color: var(--today); }
 .prio-nav a.warm { background: var(--h72-soft); color: var(--h72); }
 .prio-nav a.zero { color: var(--muted); font-weight: 400; }
@@ -402,3 +402,10 @@ html { scroll-padding-top: 88px; }
 
 /* v12.4 R-5 */
 .scope-row .missed{margin-top:.5rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.scope-row .missed select,.scope-row .missed .btn{min-height:48px}
+
+/* v12.8 G-09／W-04、W-05：結果頁觸控目標 ≥48 px、內文 ≥14 px */
+#result summary { padding-block: 12px; min-height: 48px; box-sizing: border-box; }
+#result input[type=checkbox] { width: 24px; height: 24px; margin: 12px; }
+#result .card a { display: inline-block; padding-block: 12px; }
+#result .muted, #result small, #result .note { font-size: max(14px, 1em); }
+#result details.limits128 { margin: 16px 0; border-top: 1px solid var(--line); }
