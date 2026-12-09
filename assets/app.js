@@ -8,7 +8,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const live = (t) => { const el = $('#live'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 30); };
 const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }, del(k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
 // v9.6：前端建置識別＝本檔將此行引號內值換為 64 個 0 後之 SHA-256（build_v96.py 寫入）
-const FRONT_BUILD_ID = '90386e7de2dbe84373415698f96f1732e726326fd51b887ab05b5db709884686';
+const FRONT_BUILD_ID = 'a7b48d96a2dfb2778a178715523c6de3de4bf084d0f82792fd32aaeec3d38e24';
 const S = { attest: null, release: null, cfg: null, token: null, session: null, me: null, reauth: null, view: 'board', parse: null, result: null, board: null, draft: {} };
 // ── v9.2 分頁間共享會話憑證（只在同一瀏覽器、同網站、且至少一個已登入分頁仍開著時生效）
 const SESS_CH = (() => { try { return new BroadcastChannel('anshin_v9_sess_share'); } catch (e) { return null; } })();
@@ -532,8 +532,9 @@ function renderResult() {
   const U = r.unevaluated, urg = r.urgency;
   let h = '';
   if (r.learner_cmp) h += `<div class="panel" style="margin-bottom:12px"><h2>作答比對</h2><p>找到 <b>${r.learner_cmp.found.length}</b>／${r.learner_cmp.today_total}；漏列 ${r.learner_cmp.missed.length}；多列 ${r.learner_cmp.extra.length}${r.learner_cmp.extra.length ? '（' + esc(r.learner_cmp.extra.join('、')) + '）' : ''}</p><p class="muted" id="cmpNote">${esc(r.learner_cmp.reference_zh || '比對對象為系統今日卡，系統結果為比較對象，非標準答案')}；「多列」不代表判斷錯誤，請與教師討論。</p></div>`;
-  { const lp = (r.er || r).labs_pending_v127 || []; if (lp.length) h += `<p class="note" role="note"><b>檢驗待補</b>：${lp.map((x) => esc(x.zh) + '（' + esc((x.drugs || []).join('、')) + '）').join('、')}；未帶入檢驗值，相關提示以「無檢驗值」判定，帶入後重新計算</p>`; }   // v12.7 R-08
-  { const cv = (r.er || r).coverage_v127 || []; const ZH = { built: '已建', none: '未建', na: '不適用' }; if (cv.length) h += `<details class="note"><summary><b>各藥已檢查面向</b>（未建 ${cv.filter((x) => x.renal === 'none' || x.tube === 'none').length} 項；未建者請人工審核）</summary><table class="cov"><thead><tr><th scope="col">品項</th><th scope="col">腎劑量規則</th><th scope="col">管灌結論</th></tr></thead><tbody>${cv.map((x) => `<tr><th scope="row">${esc(x.name)}</th><td>${ZH[x.renal]}</td><td>${ZH[x.tube]}</td></tr>`).join('')}</tbody></table></details>`; }   // v12.7 R-13
+  { const lp = (r.er || r).labs_pending_v127 || []; if (lp.length) h += `<p class="note" role="note"><b>檢驗待補</b>：${lp.map((x) => esc(x.zh) + '（' + esc((x.drugs || []).join('、')) + '）').join('、')}；未帶入檢驗值，相關提示以「無檢驗值」判定，帶入後重新計算。判定時間範圍：血糖 24 小時內（僅 basal insulin 為 72 小時內）；血鉀 7 日內（高風險 72 小時內）</p>`; }   // v12.7 R-08；v12.7.1 B-06
+  if ((r.er || r).age_missing_v127) h += `<p class="note" role="note"><b>年齡未帶入</b>：高齡準則卡未評估</p>`;   // v12.7.1 B-01
+  { const cv = (r.er || r).coverage_v127 || []; const ZH = { built: '已建', none: '此面向尚無規則，請人工審核', na: '不適用' }; if (cv.length) h += `<details class="note"><summary><b>各藥已檢查面向</b>（尚無規則 ${cv.filter((x) => x.renal === 'none' || x.tube === 'none').length} 項；此面向尚無規則，請人工審核）</summary><p class="note">已建＝有規則檢查，不代表已核可。肝功能、劑量上限、高齡、交互作用：未納入本表。</p><table class="cov"><thead><tr><th scope="col">品項</th><th scope="col">腎劑量規則</th><th scope="col">管灌結論</th></tr></thead><tbody>${cv.map((x) => `<tr><th scope="row">${esc(x.name)}</th><td>${ZH[x.renal]}</td><td>${ZH[x.tube]}</td></tr>`).join('')}</tbody></table></details>`; }   // v12.7 R-13
   { const du = (r.er || r).dose_unparsed_v126 || []; if (du.length) h += `<p class="note" role="note"><b>劑量未判讀</b>：${du.map((d) => esc(d.name) + '（' + esc(d.reason_zh) + '）').join('、')}；相關劑量規則未評估</p>`; }   // v12.6 K-06
   { const rc = (r.er || r).renal_coverage_v121; if (rc) h += `<p class="note renal-cov" role="note"><b>${esc(rc.zh)}</b>（${esc(rc.basis_zh)}）${rc.uncovered_zh ? '；' + esc(rc.uncovered_zh) : ''}</p>`; }   // v11.11 D-03
   if (S.attest && !S.attest.ok) h += `<p class="attest-inline" role="note">部署版本未經驗證（${esc(S.attest.reasons.join('；'))}）：本結果只供測試。</p>`;
