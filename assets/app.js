@@ -8,7 +8,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const live = (t) => { const el = $('#live'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 30); };
 const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }, del(k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
 // v9.6：前端建置識別＝本檔將此行引號內值換為 64 個 0 後之 SHA-256（build_v96.py 寫入）
-const FRONT_BUILD_ID = 'd03a8bf186ee06832463f93afda5bffaf324163337a61c04233220472aea451c';
+const FRONT_BUILD_ID = 'd9e0726405f5db997e16d22e970700fef1a6210fa4ccce7d85031f0be0e98297';
 const S = { attest: null, release: null, cfg: null, token: null, session: null, me: null, reauth: null, view: 'board', parse: null, result: null, board: null, draft: {} };
 // ── v9.2 分頁間共享會話憑證（只在同一瀏覽器、同網站、且至少一個已登入分頁仍開著時生效）
 const SESS_CH = (() => { try { return new BroadcastChannel('anshin_v9_sess_share'); } catch (e) { return null; } })();
@@ -564,7 +564,9 @@ function renderResult() {
     NOTES128 = h; h = `<nav class="prio-nav" aria-label="本床優先處理"><b>本床優先處理</b><a href="#sec-sd" class="${T1.length ? 'hot' : 'zero'}">當日 ${T1.length}</a><a href="#sec-72" class="${T2.length ? 'warm' : 'zero'}">72 小時內 ${T2.length}</a><a href="#sec-nv" class="${nNV ? '' : 'zero'}">例行討論 ${nNV}</a>${U.n ? `<span class="badge sev">未評估：${esc(((r.scope_v121 || {}).unevaluated_names || []).join('、') || (U.n + ' 行'))}・清單不完整</span>` : ''}</nav>`; NOTES128 = v121Scope(r) + NOTES128;   // v12.8 G-09：卡片緊接本床優先處理；判讀限制收合於後
     { const E8 = r.er || r, ek = Object.keys(E8).filter((k) => /error/.test(k) && E8[k] && typeof E8[k] !== 'object').concat(['v113_rules', 'v116_rules', 'v126_rules', 'v127_rules'].filter((k) => E8[k] && E8[k].ok === false));
       if (ek.length) h += `<div class="unevaluated" role="alert"><b>部分規則未執行（系統錯誤 ${ek.length} 項），本次清單不完整；請回報維護者。</b></div>`;   // v12.8 G-03
-      const du = E8.dose_unparsed_v126 || [], ru = E8.route_unconfirmed_v128 || [];
+      const du = E8.dose_unparsed_v126 || [], ru = E8.route_unconfirmed_v128 || [], sw8 = E8.stop_word_v1281 || [], ud8 = E8.unit_dose_v1281 || [];
+      if (sw8.length) h += `<p class="note" role="note"><b>醫令含停用字樣</b>：${sw8.map(esc).join('、')}；已照常評估，請確認是否已停用</p>`;   // v12.8.1 B-02
+      if (ud8.length) h += `<p class="note" role="note"><b>單位劑量</b>：${ud8.map((d) => esc(d.name) + ' 每次 ' + d.per + ' 單位、' + (d.sliding ? '依血糖調整，每日單位無法計算' : (d.daily != null ? '每日 ' + d.daily + ' 單位' : '每日單位未知'))).join('；')}</p>`;   // v12.8.1 B-05
       if (du.length || ru.length) h += `<p class="note" role="note"><b>未判讀</b>：${du.map((d) => esc(d.name) + '（' + esc(d.reason_zh) + '）').concat(ru.map((d) => esc(d.name) + '（' + esc(d.reason_zh) + '）')).join('、')}；相關規則未評估</p>`; } }
   if (T1.length) h += `<div class="section-title" id="sec-sd"><h2>當日</h2><span class="count">${T1.length} 項${U.n ? '・清單不完整' : ''}</span></div><ol class="cards">${T1.map((x, i) => cardHtml(x, i)).join('')}</ol>`;
   h += `<div class="section-title" id="sec-72"><h2>72 小時內</h2><span class="count">${T2.length} 項</span></div>`;
