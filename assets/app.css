@@ -409,3 +409,21 @@ html { scroll-padding-top: 88px; }
 #result .card a { display: inline-block; padding-block: 12px; }
 #result .muted, #result small, #result .note { font-size: max(14px, 1em); }
 #result details.limits128 { margin: 16px 0; border-top: 1px solid var(--line); }
+
+/* v12.9 W-08～W-10、Z-04 */
+.cov9 table td { white-space: nowrap; font-size: 14px; }
+.cov9 .cv-unknown { color: #8a4b00; font-weight: 600; }
+.cov9 .cv-card { color: #b3261e; font-weight: 600; }
+.cov9 .cv-missing { color: #475569; }
+.miss9 ul { margin: 4px 0 0; padding-left: 20px; }
+.linkish { background: none; border: 0; padding: 12px 4px; min-height: 48px; color: #1d4ed8; text-decoration: underline; cursor: pointer; font: inherit; }
+:not(.tri) > label:has(> input[type="checkbox"]), :not(.tri) > label:has(> input[type="radio"]) { min-height: 48px; display: inline-flex; align-items: center; gap: 8px; }
+input[type="checkbox"] { width: 24px; height: 24px; }
+#result[aria-busy="true"] { opacity: .6; }
+@media (max-width: 600px) {
+  .bar { min-height: 56px; padding: 4px 8px; }
+  .bar .who, .bar .logout, #btnLogout { white-space: nowrap; }
+  .pt-bar { max-height: 56px; overflow: hidden; padding: 4px 8px; font-size: 14px; }
+  .pt-bar:focus-within, .pt-bar.open { max-height: none; }
+  :target, h2, .card { scroll-margin-top: 128px; }
+}

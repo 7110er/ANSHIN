@@ -8,7 +8,7 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const live = (t) => { const el = $('#live'); el.textContent = ''; setTimeout(() => { el.textContent = t; }, 30); };
 const store = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }, del(k) { try { sessionStorage.removeItem(k); } catch (e) {} } };
 // v9.6：前端建置識別＝本檔將此行引號內值換為 64 個 0 後之 SHA-256（build_v96.py 寫入）
-const FRONT_BUILD_ID = 'd9e0726405f5db997e16d22e970700fef1a6210fa4ccce7d85031f0be0e98297';
+const FRONT_BUILD_ID = 'fd26e6ce00346b5988f6ba649326b6f6ea748cfb728980cc191b5bd31bd0f159';
 const S = { attest: null, release: null, cfg: null, token: null, session: null, me: null, reauth: null, view: 'board', parse: null, result: null, board: null, draft: {} };
 // ── v9.2 分頁間共享會話憑證（只在同一瀏覽器、同網站、且至少一個已登入分頁仍開著時生效）
 const SESS_CH = (() => { try { return new BroadcastChannel('anshin_v9_sess_share'); } catch (e) { return null; } })();
@@ -188,7 +188,7 @@ const HEDGE_SAFE = ['whoami', 'attest', 'engine_key', 'parse', 'analyze', 'kanba
 const HEDGE_AT_MS = [20000, 40000];
 function apiFetchHedged_(url, bodyStr, totalMs, hedgeAt, fetchFn, onHedge) {
   return new Promise((resolve) => {
-    let done = false, pending = 0, toFire = hedgeAt.length, lastDup = null;
+    let done = false, pending = 0, toFire = hedgeAt.length, lastDup = null, fired = 0;   // v12.9 W-02
     const ctrls = [], timers = [];
     const finish = (x) => { if (done) return; done = true; timers.forEach(clearTimeout); ctrls.forEach((c) => { try { c.abort(); } catch (e) {} }); resolve(x); };
     const settleIfIdle = () => { if (!done && pending === 0 && toFire === 0) finish(lastDup ? { j: lastDup } : { err: 'NETWORK' }); };
@@ -196,14 +196,15 @@ function apiFetchHedged_(url, bodyStr, totalMs, hedgeAt, fetchFn, onHedge) {
       if (done) return;
       const ac = new AbortController(); ctrls.push(ac); pending++;
       if (n > 0 && onHedge) { try { onHedge(n); } catch (e) {} }
-      Promise.resolve().then(() => fetchFn(url, { method: 'POST', body: bodyStr, redirect: 'follow', signal: ac.signal })).then((r) => r.json()).then((j) => {
+      Promise.resolve().then(() => fetchFn(url, { method: 'POST', body: bodyStr, redirect: 'follow', signal: ac.signal })).then((r) => { if (r && r.ok === false) throw new Error('HTTP_' + r.status); return r.json(); }).then((j) => {   // v12.9 W-02：HTTP 錯誤視同失敗
+
         pending--; if (done) return;
         if (j && j.error_code === 'DUPLICATE_REQUEST') { lastDup = j; settleIfIdle(); return; }
         finish({ j, hedges: n });
-      }, () => { pending--; settleIfIdle(); });
+      }, () => { pending--; if (!done && toFire > 0) { toFire--; fire(++fired); } settleIfIdle(); });   // v12.9 W-02：失敗即重送，不等計時
     };
     fire(0);
-    hedgeAt.forEach((ms, i) => timers.push(setTimeout(() => { toFire--; fire(i + 1); }, ms)));
+    hedgeAt.forEach((ms) => timers.push(setTimeout(() => { if (toFire > 0) { toFire--; fire(++fired); } }, ms)));
     timers.push(setTimeout(() => finish({ err: 'AbortError' }), totalMs));
   });
 }
@@ -212,6 +213,7 @@ async function api(action, payload, _retried) {
   const body = { action, payload: payload || {} };
   if (action === 'session_open' || !S.session) body.id_token = S.token; else body.session = S.session.token;
   const sec = TIMEOUT_S[action] || 45;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, error_code: 'NETWORK', error_zh: '目前離線，無法連線到後端；輸入已保留，請確認網路後再試。' };   // v12.9 W-02
   const hz = await apiFetchHedged_(S.cfg.api_url, JSON.stringify(body), sec * 1000, HEDGE_SAFE.includes(action) ? HEDGE_AT_MS.filter((m) => m < sec * 1000) : [], (u, o) => fetch(u, o),
     (n) => { S.hedge_n = (S.hedge_n || 0) + 1; live(`後端回應較慢，已自動重送（第 ${n} 次）`); });
   let j = hz.j;
@@ -378,7 +380,10 @@ async function parse() {
   if (!lines.length) { msg('請先貼上醫囑。', true); $('#f_orders').focus(); return null; }
   const phi = phiScan(lines.join('\n')); if (phi.length) { msg(`醫囑含可識別資料（${phi.join('、')}），請刪除後再送出。`, true); return null; }
   msg('逐行辨識中…');
-  const r = await engineParse(lines);
+  const b9 = $('#btnAnalyze'), prev9 = b9 ? b9.disabled : false, t9 = Date.now();   // v12.9 W-02／W-11
+  if (b9) { b9.disabled = true; b9.setAttribute('aria-busy', 'true'); }
+  const tk9 = setInterval(() => { const s = Math.round((Date.now() - t9) / 1000); msg(s >= 15 ? `逐行辨識已 ${s} 秒：伺服器回應較慢，輸入已保留；可繼續等候（最長 90 秒）或重新整理後再試。` : `逐行辨識中…已 ${s} 秒`, s >= 15); }, 1000);
+  let r; try { r = await engineParse(lines); } catch (e9) { r = { ok: false, error_zh: '逐行辨識失敗：' + String(e9 && e9.message || e9).slice(0, 80) + '；輸入已保留，請再試一次。' }; } finally { clearInterval(tk9); if (b9) { b9.disabled = prev9; b9.removeAttribute('aria-busy'); } }
   if (!r.ok) { msg(r.error_zh, true); return null; }
   S.parse = { text: lines.join('\n'), rows: r.line_status, counts: r.counts };
   renderConfirm(r); renderTrust(); dm120Render(r);   // v11.10
@@ -432,16 +437,18 @@ async function analyze(e) {
   { const wg = v120WeightGate(); if (wg) { msg(wg, true); $('#f_wt').focus(); return; } }   // v11.10 S-129
   if (S.parse.rows.some((x) => x.status === 'ambiguous')) { msg('有醫囑需選擇品項，選完才能分析。', true); $('#confirm').scrollIntoView({ block: 'start' }); return; }
   if (S.attest && !S.attest.ok) { msg('系統更新中，暫停判讀（部署驗證未通過：' + S.attest.reasons.join('；') + '）。請通知藥劑科系統維護者；輸入已保留。', true); return; }   // v11.15 A-02
-  const btn = $('#btnAnalyze'); btn.disabled = true; const t0 = Date.now();
+  const btn = $('#btnAnalyze'); btn.disabled = true; btn.setAttribute('aria-busy', 'true'); const rs0 = $('#result'); if (rs0) { rs0.setAttribute('aria-busy', 'true'); rs0.style.minHeight = Math.max(rs0.offsetHeight, 320) + 'px'; } const t0 = Date.now();   // v12.9 W-08／W-11
   const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); msg(`分析中…已 ${s} 秒。` + (s >= 10 && ENG.fallback_zh ? `本機引擎未啟動（${ENG.fallback_zh}），改由伺服器判讀，最長等候 90 秒。` : '逐行確認表可先檢視；結果回來後自動展開。')); }, 1000);   // v11.15 A-03
   const r = await engineAnalyze(d);
-  clearInterval(tick); btn.disabled = false;
+  clearInterval(tick); btn.disabled = false; btn.removeAttribute('aria-busy'); if (rs0) rs0.removeAttribute('aria-busy');
   if (!r.ok && r.error_code === 'TIMEOUT') { api('client_event', { kind: 'analyze_timeout', sec: Math.round((Date.now() - t0) / 1000), reason: ENG.fallback_zh || '伺服器未回應' }).catch(() => {}); v124RetryPanel(); }   // v11.15 A-03
   if (!r.ok) { msg(r.error_zh, true); if (r.system_error) { S.result = null; $('#result').innerHTML = `<div class="sys-error" role="alert"><b>系統錯誤：本次結果無效，未輸出任何建議。</b><p>${esc(r.error_zh)}</p><p>請重新整理頁面後再分析；仍失敗請回報維護者。</p></div>`; } return; }
-  S.result = r; fieldLog122(r); const sec = (n) => (n == null ? '—' : (n / 1000).toFixed(1));
+  S.result = r; fieldLog122(r);
+  if (/^TEST-/.test(String(d.alias || ''))) { try { const L9 = (window.__anshinTest129 = window.__anshinTest129 || []); L9.push({ at: new Date().toISOString(), payload: d, build: r.code_build_id, cards: [].concat(r.today || [], r.review || [], r.review_more || []).flatMap((c) => [c].concat(c.sub_items || [])).map((c) => ({ id: c.rule_id, sev: c.severity_class, t: String(c.title_zh || '').slice(0, 80) })), coverage: r.coverage_v129 || null, missing: r.missing_inputs_v129 || [] }); if (L9.length > 500) L9.splice(0, L9.length - 500); } catch (e9) {} }   // v12.9 W-36：測試化名結果保存（僅 TEST-）
+   const sec = (n) => (n == null ? '—' : (n / 1000).toFixed(1));
   const tm = r.engine_site === 'browser' ? `（本次 ${sec(Date.now() - t0)} 秒：本機判讀 ${sec(r.engine_ms)}）` : (r.timing_v99 ? `（本次 ${sec(Date.now() - t0)} 秒：伺服器分析${ENG.fallback_zh ? '，' + ENG.fallback_zh : ''}；後端 ${sec(r.server_ms)}）` : '');
   const PC = (r.priority_v119 || {}).counts || {};
-  const done = () => msg(`完成：當日 ${PC.critical || 0} 項、72 小時內 ${PC.act_today || 0} 項、例行討論 ${PC.review || 0} 項${r.unevaluated.n ? `；未評估 ${r.unevaluated.n} 行` : ''}。${tm}${r.persisted === null ? '　紀錄寫回中…' : ''}${r.persist_error_zh ? '　' + r.persist_error_zh : ''}${r.events_persist_error_zh ? '　' + r.events_persist_error_zh : ''}`, !!r.persist_error_zh);
+  const done = () => msg(`完成：當日 ${PC.critical || 0} 項、72 小時內 ${PC.act_today || 0} 項、例行討論 ${PC.review || 0} 項${r.unevaluated.n ? `；未評估 ${r.unevaluated.n} 行` : ''}。${tm}${r.persisted === null ? '　紀錄寫回中…' : r.persisted ? '　紀錄已寫回' : ''}${r.persist_error_zh ? '　' + r.persist_error_zh : ''}${r.events_persist_error_zh ? '　' + r.events_persist_error_zh : ''}`, !!r.persist_error_zh);
   done();
   renderResult(); setStep(2);   // v12.0 B-01
   if (r.persistP) r.persistP.then(() => { if (S.result !== r) return; done(); const dz = $('#result .disclaimer'); if (dz && r.persisted === false) dz.textContent = r.disclaimer_zh + '　' + r.persist_error_zh; });
@@ -538,7 +545,10 @@ function renderResult() {
   if (r.learner_cmp) h += `<div class="panel" style="margin-bottom:12px"><h2>作答比對</h2><p>找到 <b>${r.learner_cmp.found.length}</b>／${r.learner_cmp.today_total}；漏列 ${r.learner_cmp.missed.length}；多列 ${r.learner_cmp.extra.length}${r.learner_cmp.extra.length ? '（' + esc(r.learner_cmp.extra.join('、')) + '）' : ''}</p><p class="muted" id="cmpNote">${esc(r.learner_cmp.reference_zh || '比對對象為系統今日卡，系統結果為比較對象，非標準答案')}；「多列」不代表判斷錯誤，請與教師討論。</p></div>`;
   { const lp = (r.er || r).labs_pending_v127 || []; if (lp.length) h += `<p class="note" role="note"><b>檢驗待補</b>：${lp.map((x) => esc(x.zh) + '（' + esc((x.drugs || []).join('、')) + '）').join('、')}；未帶入檢驗值，相關提示以「無檢驗值」判定，帶入後重新計算。判定時間範圍：血糖 24 小時內（僅 basal insulin 為 72 小時內）；血鉀 7 日內（高風險 72 小時內）</p>`; }   // v12.7 R-08；v12.7.1 B-06
   if ((r.er || r).age_missing_v127) h += `<p class="note" role="note"><b>年齡未帶入</b>：高齡準則卡未評估</p>`;   // v12.7.1 B-01
-  { const cv = (r.er || r).coverage_v127 || []; const ZH = { built: '已建', none: '此面向尚無規則，請人工審核', na: '不適用' }; if (cv.length) h += `<details class="note"><summary><b>各藥已檢查面向</b>（尚無規則 ${cv.filter((x) => x.renal === 'none' || x.tube === 'none').length} 項；此面向尚無規則，請人工審核）</summary><p class="note">已建＝有規則檢查，不代表已核可。肝功能、劑量上限、高齡、交互作用：未納入本表。</p><table class="cov"><thead><tr><th scope="col">品項</th><th scope="col">腎劑量規則</th><th scope="col">管灌結論</th></tr></thead><tbody>${cv.map((x) => `<tr><th scope="row">${esc(x.name)}</th><td>${ZH[x.renal]}</td><td>${ZH[x.tube]}</td></tr>`).join('')}</tbody></table></details>`; }   // v12.7 R-13
+  { const M9 = (r.er || r).missing_inputs_v129 || []; if (M9.length) h += `<div class="panel miss9" role="region" aria-label="補填即可判讀"><h2>補填即可判讀</h2><ul>${M9.map((x) => `<li><button type="button" class="linkish" data-goto="${esc(x.field)}">${esc(x.zh)}</button>：${esc(x.why_zh)}</li>`).join('')}</ul></div>`; }   // v12.9 W-21
+  { const C9 = (r.er || r).coverage_v129; if (C9 && C9.rows && C9.rows.length) { const Z9 = { card: ['●', '有卡'], checked: ['✓', '已檢查'], clear: ['✓', '經查核免調整'], norec: ['○', '查核無建議'], missing: ['△', '缺資料'], unknown: ['？', '未查核'], na: ['—', '不適用'] }, F9 = { renal: '腎', hepatic: '肝', elder: '高齡', ddi: '交互作用', tube: '管灌' };
+    h += `<details class="note cov9"${C9.n_lines_unknown ? ' open' : ''}><summary><b>逐藥涵蓋</b>：本床 ${C9.n_lines} 項全身性用藥中 ${C9.n_lines_unknown} 項有「未查核」面向；未查核＝系統尚無此藥此面向之知識，無卡不代表無問題，請人工審核</summary><div class="tbl-wrap"><table class="cov"><caption>● 有卡　✓ 已檢查未觸發或經查核免調整　○ 資料庫查無建議　△ 缺資料未能判讀　？ 未查核　— 不適用</caption><thead><tr><th scope="col">品項</th>${C9.facets.map((f) => `<th scope="col">${F9[f] || f}</th>`).join('')}</tr></thead><tbody>${C9.rows.map((x) => `<tr><th scope="row">${esc(x.name)}${x.local ? '（局部製劑）' : ''}</th>${C9.facets.map((f) => { const z = Z9[x.cells[f]] || ['', x.cells[f]]; return `<td class="cv-${esc(x.cells[f])}"><span aria-hidden="true">${z[0]}</span> ${z[1]}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></details>`; }   // v12.9 Z-04
+  else { const cv = (r.er || r).coverage_v127 || []; const ZH = { built: '已建', none: '此面向尚無規則，請人工審核', na: '不適用' }; if (cv.length) h += `<details class="note"><summary><b>各藥已檢查面向</b>（尚無規則 ${cv.filter((x) => x.renal === 'none' || x.tube === 'none').length} 項；此面向尚無規則，請人工審核）</summary><p class="note">已建＝有規則檢查，不代表已核可。肝功能、劑量上限、高齡、交互作用：未納入本表。</p><table class="cov"><thead><tr><th scope="col">品項</th><th scope="col">腎劑量規則</th><th scope="col">管灌結論</th></tr></thead><tbody>${cv.map((x) => `<tr><th scope="row">${esc(x.name)}</th><td>${ZH[x.renal]}</td><td>${ZH[x.tube]}</td></tr>`).join('')}</tbody></table></details>`; } }   // v12.7 R-13（v12.9：外層區塊於註解前閉合）
   { const du = (r.er || r).dose_unparsed_v126 || []; if (du.length) h += `<p class="note" role="note"><b>劑量未判讀</b>：${du.map((d) => esc(d.name) + '（' + esc(d.reason_zh) + '）').join('、')}；相關劑量規則未評估</p>`; }   // v12.6 K-06
   { const rc = (r.er || r).renal_coverage_v121; if (rc) h += `<p class="note renal-cov" role="note"><b>${esc(rc.zh)}</b>（${esc(rc.basis_zh)}）${rc.uncovered_zh ? '；' + esc(rc.uncovered_zh) : ''}</p>`; }   // v11.11 D-03
   if (S.attest && !S.attest.ok) h += `<p class="attest-inline" role="note">部署版本未經驗證（${esc(S.attest.reasons.join('；'))}）：本結果只供測試。</p>`;
@@ -1411,3 +1421,21 @@ document.addEventListener('click', (ev) => {
       }
     }
   }; }
+
+// v12.9 W-36／Z-05 f：測試化名結果下載（payload 與卡片；供本機同版重播比對）
+window.anshinTestDump129 = () => (window.__anshinTest129 || []).slice();   // 僅存於記憶體，不寫入瀏覽器儲存（V100-W03）
+window.anshinTestDownload129 = () => { const b = new Blob([JSON.stringify(window.anshinTestDump129(), null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'anshin_test_v129.json'; a.click(); };
+// v12.9 W-21：待補資料按鈕 → 移至對應欄位；W-35：STOPPFrail 入口提示
+document.addEventListener('click', (e) => { const b = e.target && e.target.closest ? e.target.closest('[data-goto]') : null; if (!b) return;
+  const f = b.getAttribute('data-goto'); const el = f === 'lab_qtc' ? document.querySelector('[data-lab="qtc"]') : document.getElementById(f); if (!el) return;
+  if (typeof setStep === 'function') { try { setStep(1); } catch (e2) {} }
+  let d = el.closest('details'); while (d) { d.open = true; d = d.parentElement ? d.parentElement.closest('details') : null; }
+  el.scrollIntoView({ block: 'center' }); try { el.focus({ preventScroll: true }); } catch (e3) {} });
+document.addEventListener('change', (e) => { const t = e.target; if (!t || (t.id !== 'f_cfs' && t.id !== 'f_goal')) return;
+  const cfs = parseInt(($('#f_cfs') || {}).value, 10), goal = ($('#f_goal') || {}).value, g1 = $('#sf_g1'); if (!g1) return;
+  let n = document.getElementById('sfHint129'); const grid = g1.closest('.grid');
+  const need = (cfs >= 7 || goal === 'comfort' || goal === 'palliative') && ['sf_g1', 'sf_g2', 'sf_g3'].some((id) => ($('#' + id) || {}).value === 'unknown');
+  if (!need) { if (n) n.remove(); return; }
+  if (!n && grid) { n = document.createElement('p'); n.id = 'sfHint129'; n.className = 'note'; n.setAttribute('role', 'status'); grid.parentNode.insertBefore(n, grid); }
+  if (n) n.textContent = 'STOPPFrail 需再回答下列 3 題（三項皆「是」才適用；不以年齡或 CFS 單獨觸發）';
+  if (t.id === 'f_cfs' || t.id === 'f_goal') g1.scrollIntoView({ block: 'center' }); });
