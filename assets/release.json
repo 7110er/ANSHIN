@@ -1,8 +1,8 @@
 {
  "schema": "site_release_v1",
- "label": "v12.9.2",
+ "label": "v12.9.3",
  "code_build_id": "a3e540b65f54fb816cb009e95daf8a050c081f92b8b856347b665a7220215c43",
- "frontend_build_id": "fd26e6ce00346b5988f6ba649326b6f6ea748cfb728980cc191b5bd31bd0f159",
+ "frontend_build_id": "1233e70fe38ab214ebe6923b090e4043d69ce913517c179eee63cb8eef11ca65",
  "code_gs_sha256": "97036b960077f02eb81518f2b27cd70ff9a3488d3fbf4354248e123d2110726c",
  "rules": {
   "BUILD_FINGERPRINT.json": "162a7bc25e85843c0c8f14e2d6dd24a806d6d65dbe35b1fcf5b4d8281a527cd5",
